@@ -653,7 +653,7 @@ public class HubParkourListener implements Listener, HubParkourCommandHandler {
 
         ParkourRoute touchedStart = touchedRouteStart(to);
         if (touchedStart != null) {
-            if (suppressUntil != null && suppressUntil > now) {
+            if (player.isInsideVehicle() || (suppressUntil != null && suppressUntil > now)) {
                 return;
             }
             startRun(player, touchedStart, active != null);

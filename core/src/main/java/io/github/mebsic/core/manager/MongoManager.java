@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MongoManager {
     public static final String PROFILES_COLLECTION = "profiles";
+    public static final String BUILD_WHITELIST_COLLECTION = "build_whitelist";
     public static final String PUNISHMENTS_COLLECTION = "punishments";
     public static final String SERVER_REGISTRY_COLLECTION = "server_registry";
     public static final String BOSS_BAR_MESSAGES_COLLECTION = "boss_bar_messages";

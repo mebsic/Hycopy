@@ -44,7 +44,7 @@ public class FireworkCommand implements CommandExecutor {
         Player player = (Player) sender;
         ServerType serverType = plugin == null ? null : plugin.getServerType();
         if (serverType == null || !serverType.isHub()) {
-            player.sendMessage(ChatColor.RED + "This command is not available on this server!");
+            player.sendMessage(ChatColor.RED + CommonMessages.UNAVAILABLE_ON_SERVER_COMMAND);
             return true;
         }
 

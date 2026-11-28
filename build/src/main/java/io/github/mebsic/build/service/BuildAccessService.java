@@ -8,7 +8,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -17,9 +16,6 @@ import java.util.Locale;
 import java.util.Set;
 
 public class BuildAccessService {
-    private static final int MAX_STAFF_RESOLUTION_ATTEMPTS = 20;
-    private static final long STAFF_RESOLUTION_RETRY_TICKS = 5L;
-
     private static final Set<String> CORE_COMMANDS = immutableSet(
             "ban", "unban", "mute", "unmute", "kick",
             "rank",
@@ -34,11 +30,9 @@ public class BuildAccessService {
             "teleport", "tp", "clear", "give"
     );
 
-    private final JavaPlugin plugin;
     private final CorePlugin corePlugin;
 
-    public BuildAccessService(JavaPlugin plugin, CorePlugin corePlugin) {
-        this.plugin = plugin;
+    public BuildAccessService(CorePlugin corePlugin) {
         this.corePlugin = corePlugin;
     }
 
@@ -69,31 +63,6 @@ public class BuildAccessService {
             return null;
         }
         return profile.getRank() == null ? Rank.DEFAULT : profile.getRank();
-    }
-
-    public void validateStaffAccess(Player player, int attempt) {
-        if (player == null || !player.isOnline()) {
-            return;
-        }
-
-        Profile profile = corePlugin == null ? null : corePlugin.getProfile(player.getUniqueId());
-        if (profile == null && attempt < MAX_STAFF_RESOLUTION_ATTEMPTS) {
-            plugin.getServer().getScheduler().runTaskLater(
-                    plugin,
-                    () -> validateStaffAccess(player, attempt + 1),
-                    STAFF_RESOLUTION_RETRY_TICKS
-            );
-            return;
-        }
-
-        Rank rank = profile == null || profile.getRank() == null ? Rank.DEFAULT : profile.getRank();
-        if (!rank.isAtLeast(Rank.STAFF)) {
-            player.sendMessage(ChatColor.RED + CommonMessages.NO_PERMISSION_COMMAND);
-            player.kickPlayer(ChatColor.RED + CommonMessages.NO_PERMISSION_COMMAND);
-            return;
-        }
-
-        applyBuildDefaults(player);
     }
 
     public void applyBuildDefaults(Player player) {

@@ -5,6 +5,7 @@ import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
 import io.github.mebsic.core.server.ServerRegistryStates;
 import io.github.mebsic.core.server.ServerType;
+import io.github.mebsic.core.store.BuildWhitelistStore;
 import io.github.mebsic.core.util.CommonMessages;
 import io.github.mebsic.core.util.ChatEmoteUtil;
 import io.github.mebsic.core.util.DomainSettingsStore;
@@ -113,6 +114,8 @@ import java.util.regex.Pattern;
 
 import redis.clients.jedis.Jedis;
 
+import static io.github.mebsic.core.manager.MongoManager.BUILD_WHITELIST_COLLECTION;
+
 @Plugin(id = "hycopyproxy", name = "HycopyProxy", version = "1.0.0")
 public class HycopyProxyPlugin {
     public static final String PROXY_RESTARTING_MESSAGE = "This proxy is restarting";
@@ -154,6 +157,7 @@ public class HycopyProxyPlugin {
     private ServerRegistryService registryService;
     private QueueOrchestrator queueOrchestrator;
     private RankResolver rankResolver;
+    private BuildWhitelistStore buildWhitelistStore;
     private FriendService friendService;
     private PlayerNameService playerNameService;
     private ScheduledTask playerNameRefreshTask;
@@ -206,6 +210,8 @@ public class HycopyProxyPlugin {
             this.registryService = new ServerRegistryService(proxy, config, mongoDatabase);
             this.registryService.refresh();
             this.rankResolver = new RankResolver(mongoDatabase);
+            this.buildWhitelistStore = mongoDatabase == null ? null
+                    : new BuildWhitelistStore(mongoDatabase.getCollection(BUILD_WHITELIST_COLLECTION));
             this.rankResolver.subscribeGiftedRankUpdates(pubSub);
             String friendsCollection = config == null ? null : config.getFriendsCollection();
             this.playerNameService = new PlayerNameService(proxy, mongoDatabase, friendsCollection);
@@ -235,7 +241,7 @@ public class HycopyProxyPlugin {
             commands.unregister("reply");
             commands.unregister("r");
             registerCommand(commands, "play", new PlayCommand(proxy, registryService, partyService));
-            registerCommand(commands, "build", new BuildCommand(registryService, rankResolver, partyService));
+            registerCommand(commands, "build", new BuildCommand(registryService, rankResolver, partyService, buildWhitelistStore));
             HubCommand hubCommand = new HubCommand(proxy, config, registryService);
             registerCommand(commands, "hub", hubCommand);
             registerCommand(commands, "h", hubCommand);
@@ -793,6 +799,27 @@ public class HycopyProxyPlugin {
         }
 
         RegisteredServer targetServer = event.getResult().getServer().orElse(event.getOriginalServer());
+        String targetName = targetServer.getServerInfo().getName();
+        ServerType targetType = registryService == null ? ServerType.UNKNOWN
+                : registryService.findServerType(targetName).orElse(ServerType.UNKNOWN);
+        if (targetType.isBuild()) {
+            boolean allowed;
+            String denialMessage = CommonMessages.NO_PERMISSION_COMMAND;
+            try {
+                UUID uuid = event.getPlayer().getUniqueId();
+                allowed = (rankResolver != null && rankResolver.isStaff(uuid))
+                        || (buildWhitelistStore != null && buildWhitelistStore.isWhitelisted(uuid));
+            } catch (RuntimeException ex) {
+                logger.warn("Failed to check build whitelist access for {}: {}", event.getPlayer().getUniqueId(), ex.getMessage());
+                allowed = false;
+                denialMessage = CommonMessages.BUILD_SERVER_ACCESS_CHECK_FAILED;
+            }
+            if (!allowed) {
+                event.setResult(ServerPreConnectEvent.ServerResult.denied());
+                event.getPlayer().sendMessage(Component.text(denialMessage, NamedTextColor.RED));
+                return;
+            }
+        }
         FindTransfer transfer = findTransfers.get(event.getPlayer().getUniqueId());
         if (transfer != null && transfer.request == event.getOriginalServer()) {
             if (targetServer != transfer.request) {
@@ -805,8 +832,6 @@ public class HycopyProxyPlugin {
         if (registryService == null) {
             return;
         }
-        String targetName = targetServer.getServerInfo().getName();
-        ServerType targetType = registryService.findServerType(targetName).orElse(ServerType.UNKNOWN);
         if (!targetType.isGame()) {
             return;
         }

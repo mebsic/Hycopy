@@ -6,6 +6,7 @@ public final class NetworkConstants {
     public static final String FIND_TRANSFER_CHANNEL = "hycopy:find";
     public static final String PROFILE_STATUS_UPDATE_CHANNEL = "profile_status_update";
     public static final String PROFILE_COMMAND_ACTION_CHANNEL = "profile_command_action";
+    public static final String BUILD_WHITELIST_UPDATE_CHANNEL = "build_whitelist_update";
     public static volatile String DOMAIN = DEFAULT_DOMAIN;
     public static volatile String WEBSITE = "www." + DEFAULT_DOMAIN;
 

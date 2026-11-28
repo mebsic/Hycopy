@@ -56,7 +56,7 @@ docker/development/maps/murdermystery/<worldDirectory>/
 
 ## Build Server Workflow
 
-1. Join the build server (staff only).
+1. Join the build server with `/build` (staff or invited players).
 2. Teleport into the target world.
 3. Run:
 
@@ -71,6 +71,8 @@ Use explicit game types:
 
 Notes:
 
+- Staff can run `/invite <player>` and `/remove <player>` on the build server. Neither command has aliases. Invites persist in the configured MongoDB database's `build_whitelist` collection, keyed by the player's UUID. Removing a non-staff player redirects them to a lobby.
+- `/edit` remains staff only.
 - `/edit` is blocked in world named `world`.
 - Hub/game edit mode must match world naming rule.
   - `hub` in world name => use hub mode

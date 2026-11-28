@@ -46,6 +46,7 @@ public final class MurderMysteryMinimapService {
     private static final String DISPLAY_NAME = ChatColor.GREEN + "Minimap";
     private static final String LORE_LINE = ChatColor.GRAY + "Use this Map to navigate in the world.";
     private static final int PLAYER_REVEAL_ALIVE_PLAYERS = 2;
+    private static final double PLAYER_REVEAL_MAX_Y_DELTA = 5.0D;
     private static final long REFRESH_PERIOD_TICKS = 1L;
     private static final long MAP_FIRST_RESEND_DELAY_TICKS = 1L;
     private static final long MAP_JOIN_RESEND_DELAY_TICKS = 20L;
@@ -637,6 +638,7 @@ public final class MurderMysteryMinimapService {
             return;
         }
         boolean viewerIsMurderer = isMurderer(viewerData);
+        double viewerY = viewer.getLocation().getY();
         Set<UUID> addedPlayers = new HashSet<>();
         for (MurderMysteryGamePlayer targetData : players) {
             if (targetData == null || !targetData.isAlive() || isMurderer(targetData) == viewerIsMurderer) {
@@ -650,7 +652,11 @@ public final class MurderMysteryMinimapService {
             if (target == null || !target.isOnline()) {
                 continue;
             }
-            addLocationCursor(markers, anchor, target.getLocation(), viewerDirection(target), MapCursor.Type.RED_POINTER);
+            Location targetLocation = target.getLocation();
+            if (Math.abs(targetLocation.getY() - viewerY) > PLAYER_REVEAL_MAX_Y_DELTA) {
+                continue;
+            }
+            addLocationCursor(markers, anchor, targetLocation, viewerDirection(target), MapCursor.Type.RED_POINTER);
             addedPlayers.add(targetUuid);
         }
     }

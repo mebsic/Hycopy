@@ -42,10 +42,10 @@ public class BuildPlugin extends JavaPlugin {
         this.registryService.start();
 
         int registryStaleSeconds = Math.max(0, corePlugin.getConfig().getInt("registry.staleSeconds", 20));
-        this.accessService = new BuildAccessService(this, corePlugin);
+        this.accessService = new BuildAccessService(corePlugin);
         this.mapConfigService = new BuildMapConfigService(corePlugin);
         this.lobbyRedirectService = new BuildLobbyRedirectService(this, corePlugin, accessService, registryStaleSeconds);
-        this.lobbyRedirectService.subscribeToRankSync();
+        this.lobbyRedirectService.start();
         this.hubImageDisplayListener = new ImageListener(this, corePlugin, ServerType.MURDER_MYSTERY_HUB);
         this.itemFrameListener = new ItemFrameListener(ServerType.MURDER_MYSTERY_HUB, hubImageDisplayListener);
 
@@ -60,7 +60,7 @@ public class BuildPlugin extends JavaPlugin {
         hubImageDisplayListener.start();
 
         for (Player player : getServer().getOnlinePlayers()) {
-            lobbyRedirectService.validateStaffAccess(player, 0);
+            lobbyRedirectService.validateAccess(player, 0);
         }
     }
 

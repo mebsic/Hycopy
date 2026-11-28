@@ -8,7 +8,9 @@ import io.github.mebsic.core.CorePlugin;
 import io.github.mebsic.core.manager.MongoManager;
 import io.github.mebsic.core.model.Rank;
 import io.github.mebsic.core.service.PubSubService;
+import io.github.mebsic.core.store.BuildWhitelistStore;
 import io.github.mebsic.core.util.CommonMessages;
+import io.github.mebsic.core.util.NetworkConstants;
 import org.bson.Document;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -33,8 +35,9 @@ public class BuildLobbyRedirectService {
     private static final String BUNGEE_CHANNEL = "BungeeCord";
     private static final String PROFILE_COMMAND_CHANNEL = "profile_command_action";
     private static final String SET_RANK_ACTION = "SET_RANK";
-    private static final int MAX_STAFF_RESOLUTION_ATTEMPTS = 20;
-    private static final long STAFF_RESOLUTION_RETRY_TICKS = 5L;
+    private static final int MAX_PROFILE_RESOLUTION_ATTEMPTS = 20;
+    private static final long PROFILE_RESOLUTION_RETRY_TICKS = 5L;
+    private static final long ACCESS_REFRESH_TICKS = 100L;
 
     private final JavaPlugin plugin;
     private final CorePlugin corePlugin;
@@ -44,6 +47,8 @@ public class BuildLobbyRedirectService {
     private final int staleSeconds;
     private final Map<UUID, BukkitTask> pendingValidationTasks;
     private final Set<UUID> redirectInFlight;
+    private final Map<UUID, Boolean> pendingWhitelistChecks;
+    private BukkitTask accessRefreshTask;
     private volatile boolean shuttingDown;
 
     public BuildLobbyRedirectService(JavaPlugin plugin,
@@ -58,18 +63,27 @@ public class BuildLobbyRedirectService {
         this.staleSeconds = Math.max(0, staleSeconds);
         this.pendingValidationTasks = new ConcurrentHashMap<>();
         this.redirectInFlight = ConcurrentHashMap.newKeySet();
+        this.pendingWhitelistChecks = new ConcurrentHashMap<>();
         this.shuttingDown = false;
     }
 
-    public void subscribeToRankSync() {
+    public void start() {
         PubSubService pubSub = corePlugin == null ? null : corePlugin.getPubSubService();
-        if (pubSub == null) {
-            return;
+        if (pubSub != null) {
+            pubSub.subscribe(PROFILE_COMMAND_CHANNEL, this::handleProfileCommandPayload);
+            pubSub.subscribe(NetworkConstants.BUILD_WHITELIST_UPDATE_CHANNEL, this::handleWhitelistUpdate);
         }
-        pubSub.subscribe(PROFILE_COMMAND_CHANNEL, this::handleProfileCommandPayload);
+        accessRefreshTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : plugin.getServer().getOnlinePlayers()) {
+                Rank rank = accessService == null ? null : accessService.resolveRank(player);
+                if (rank != null && !rank.isAtLeast(Rank.STAFF)) {
+                    validateWhitelistAccess(player.getUniqueId(), false);
+                }
+            }
+        }, ACCESS_REFRESH_TICKS, ACCESS_REFRESH_TICKS);
     }
 
-    public void validateStaffAccess(Player player, int attempt) {
+    public void validateAccess(Player player, int attempt) {
         if (player == null || !player.isOnline() || shuttingDown) {
             return;
         }
@@ -77,7 +91,7 @@ public class BuildLobbyRedirectService {
         UUID uuid = player.getUniqueId();
         Rank rank = accessService == null ? null : accessService.resolveRank(player);
 
-        if (rank == null && attempt < MAX_STAFF_RESOLUTION_ATTEMPTS) {
+        if (rank == null && attempt < MAX_PROFILE_RESOLUTION_ATTEMPTS) {
             scheduleValidationRetry(uuid, attempt + 1);
             return;
         }
@@ -90,7 +104,60 @@ public class BuildLobbyRedirectService {
             return;
         }
 
-        redirectNonStaff(uuid, true);
+        validateWhitelistAccess(uuid, true);
+    }
+
+    private void validateWhitelistAccess(UUID uuid, boolean applyDefaults) {
+        if (shuttingDown) {
+            return;
+        }
+        if (pendingWhitelistChecks.putIfAbsent(uuid, applyDefaults) != null) {
+            if (applyDefaults) {
+                pendingWhitelistChecks.put(uuid, true);
+            }
+            return;
+        }
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean whitelisted = false;
+            String denialMessage = CommonMessages.NO_PERMISSION_COMMAND;
+            try {
+                BuildWhitelistStore store = corePlugin == null ? null : corePlugin.getBuildWhitelistStore();
+                whitelisted = store != null && store.isWhitelisted(uuid);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Failed to check build whitelist access for " + uuid + ": " + ex.getMessage());
+                denialMessage = CommonMessages.BUILD_SERVER_ACCESS_CHECK_FAILED;
+            }
+            boolean allowed = whitelisted;
+            String message = denialMessage;
+            runOnMainThread(() -> {
+                boolean applyRequestedDefaults = Boolean.TRUE.equals(pendingWhitelistChecks.remove(uuid));
+                Player player = plugin.getServer().getPlayer(uuid);
+                if (player == null || !player.isOnline()) {
+                    return;
+                }
+                if (allowed || (accessService != null && accessService.isStaff(player))) {
+                    if (applyRequestedDefaults && accessService != null) {
+                        accessService.applyBuildDefaults(player);
+                    }
+                    return;
+                }
+                player.setOp(false);
+                redirectUnauthorizedPlayer(uuid, message);
+            });
+        });
+    }
+
+    private void handleWhitelistUpdate(String payload) {
+        UUID uuid = parseUuid(payload);
+        if (uuid == null) {
+            return;
+        }
+        runOnMainThread(() -> {
+            Player player = plugin.getServer().getPlayer(uuid);
+            if (player != null && player.isOnline()) {
+                validateWhitelistAccess(uuid, false);
+            }
+        });
     }
 
     public void onQuit(Player player) {
@@ -104,6 +171,10 @@ public class BuildLobbyRedirectService {
 
     public void shutdown() {
         shuttingDown = true;
+        if (accessRefreshTask != null) {
+            accessRefreshTask.cancel();
+            accessRefreshTask = null;
+        }
         for (BukkitTask task : pendingValidationTasks.values()) {
             if (task != null) {
                 task.cancel();
@@ -111,6 +182,7 @@ public class BuildLobbyRedirectService {
         }
         pendingValidationTasks.clear();
         redirectInFlight.clear();
+        pendingWhitelistChecks.clear();
     }
 
     private void handleProfileCommandPayload(String payload) {
@@ -154,7 +226,7 @@ public class BuildLobbyRedirectService {
                 }
                 return;
             }
-            redirectNonStaff(uuid, true);
+            validateWhitelistAccess(uuid, false);
         });
     }
 
@@ -174,9 +246,9 @@ public class BuildLobbyRedirectService {
                     if (online == null || !online.isOnline()) {
                         return;
                     }
-                    validateStaffAccess(online, attempt);
+                    validateAccess(online, attempt);
                 },
-                STAFF_RESOLUTION_RETRY_TICKS
+                PROFILE_RESOLUTION_RETRY_TICKS
         );
         pendingValidationTasks.put(uuid, task);
     }
@@ -191,7 +263,7 @@ public class BuildLobbyRedirectService {
         }
     }
 
-    private void redirectNonStaff(UUID uuid, boolean sendPermissionMessage) {
+    private void redirectUnauthorizedPlayer(UUID uuid, String message) {
         if (uuid == null || shuttingDown) {
             return;
         }
@@ -204,15 +276,20 @@ public class BuildLobbyRedirectService {
             redirectInFlight.remove(uuid);
             return;
         }
-        if (sendPermissionMessage) {
-            player.sendMessage(ChatColor.RED + CommonMessages.NO_PERMISSION_COMMAND);
-        }
+        player.sendMessage(ChatColor.RED + message);
 
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
-            String targetHub = findBestHubServerName();
+            String targetHub;
+            try {
+                targetHub = findBestHubServerName();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Failed to find a lobby for " + uuid + ": " + ex.getMessage());
+                targetHub = "";
+            }
+            String destination = targetHub;
             runOnMainThread(() -> {
                 try {
-                    sendToLobby(uuid, targetHub);
+                    sendToLobby(uuid, destination);
                 } finally {
                     redirectInFlight.remove(uuid);
                 }

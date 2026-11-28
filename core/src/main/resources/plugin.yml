@@ -55,6 +55,10 @@ commands:
   buildmode:
     usage: /buildmode
     aliases: [togglebuildmode]
+  invite:
+    usage: /invite <player>
+  remove:
+    usage: /remove <player>
   firework:
     usage: /firework
     aliases: [fw]

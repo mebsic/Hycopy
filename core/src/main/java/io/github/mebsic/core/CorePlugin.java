@@ -2,6 +2,7 @@ package io.github.mebsic.core;
 
 import io.github.mebsic.core.command.BanCommand;
 import io.github.mebsic.core.command.BuildModeCommand;
+import io.github.mebsic.core.command.BuildWhitelistCommand;
 import io.github.mebsic.core.command.ClearCommand;
 import io.github.mebsic.core.command.ClearEffectCommand;
 import io.github.mebsic.core.command.DisplayEndCreditsCommand;
@@ -67,6 +68,7 @@ import io.github.mebsic.core.service.ServerRegistrySnapshot;
 import io.github.mebsic.core.service.HubParkourCommandHandler;
 import io.github.mebsic.core.service.NewsEditService;
 import io.github.mebsic.core.store.ProfileStore;
+import io.github.mebsic.core.store.BuildWhitelistStore;
 import io.github.mebsic.core.store.PunishmentStore;
 import io.github.mebsic.core.store.RoleChanceStore;
 import io.github.mebsic.core.store.MapConfigStore;
@@ -154,6 +156,7 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
     private MongoManager mongo;
     private RedisManager redis;
     private ProfileStore profileStore;
+    private BuildWhitelistStore buildWhitelistStore;
     private PunishmentStore punishmentStore;
     private RoleChanceStore roleChanceStore;
     private ProfileService profileService;
@@ -303,6 +306,12 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         if (getCommand("buildmode") != null) {
             getCommand("buildmode").setExecutor(new BuildModeCommand(this));
         }
+        if (getCommand("invite") != null) {
+            getCommand("invite").setExecutor(new BuildWhitelistCommand(this, true));
+        }
+        if (getCommand("remove") != null) {
+            getCommand("remove").setExecutor(new BuildWhitelistCommand(this, false));
+        }
         if (getCommand("firework") != null) {
             getCommand("firework").setExecutor(new FireworkCommand(this));
         }
@@ -388,10 +397,12 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
             initializeNetworkDomainSettings();
             ensureMapConfigDefaults();
             this.profileStore = new ProfileStore(mongo);
+            this.buildWhitelistStore = new BuildWhitelistStore(mongo.getCollection(MongoManager.BUILD_WHITELIST_COLLECTION));
             this.punishmentStore = new PunishmentStore(mongo);
             this.roleChanceStore = new RoleChanceStore(mongo);
         } else {
             this.profileStore = null;
+            this.buildWhitelistStore = null;
             this.punishmentStore = null;
             this.roleChanceStore = null;
         }
@@ -421,6 +432,7 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
             return;
         }
         mongo.ensureCollection(MongoManager.PROFILES_COLLECTION);
+        mongo.ensureCollection(MongoManager.BUILD_WHITELIST_COLLECTION);
         mongo.ensureCollection(MongoManager.PUNISHMENTS_COLLECTION);
         mongo.ensureCollection(MongoManager.MURDER_MYSTERY_KNIFE_SKINS_COLLECTION);
         mongo.ensureCollection(MongoManager.MURDER_MYSTERY_ROLE_CHANCES_COLLECTION);
@@ -499,6 +511,10 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
 
     public ProfileStore getProfileStore() {
         return profileStore;
+    }
+
+    public BuildWhitelistStore getBuildWhitelistStore() {
+        return buildWhitelistStore;
     }
 
     public RoleChanceStore getRoleChanceStore() {
