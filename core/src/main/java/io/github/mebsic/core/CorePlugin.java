@@ -2,7 +2,7 @@ package io.github.mebsic.core;
 
 import io.github.mebsic.core.command.BanCommand;
 import io.github.mebsic.core.command.BuildModeCommand;
-import io.github.mebsic.core.command.BuildWhitelistCommand;
+import io.github.mebsic.core.command.InvitesCommand;
 import io.github.mebsic.core.command.ClearCommand;
 import io.github.mebsic.core.command.ClearEffectCommand;
 import io.github.mebsic.core.command.DisplayEndCreditsCommand;
@@ -306,11 +306,10 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         if (getCommand("buildmode") != null) {
             getCommand("buildmode").setExecutor(new BuildModeCommand(this));
         }
-        if (getCommand("invite") != null) {
-            getCommand("invite").setExecutor(new BuildWhitelistCommand(this, true));
-        }
-        if (getCommand("remove") != null) {
-            getCommand("remove").setExecutor(new BuildWhitelistCommand(this, false));
+        if (getCommand("invites") != null) {
+            InvitesCommand invitesCommand = new InvitesCommand(this);
+            getCommand("invites").setExecutor(invitesCommand);
+            getCommand("invites").setTabCompleter(invitesCommand);
         }
         if (getCommand("firework") != null) {
             getCommand("firework").setExecutor(new FireworkCommand(this));

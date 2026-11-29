@@ -241,7 +241,7 @@ public class HycopyProxyPlugin {
             commands.unregister("reply");
             commands.unregister("r");
             registerCommand(commands, "play", new PlayCommand(proxy, registryService, partyService));
-            registerCommand(commands, "build", new BuildCommand(registryService, rankResolver, partyService, buildWhitelistStore));
+            registerCommand(commands, "build", new BuildCommand(registryService, partyService, buildWhitelistStore));
             HubCommand hubCommand = new HubCommand(proxy, config, registryService);
             registerCommand(commands, "hub", hubCommand);
             registerCommand(commands, "h", hubCommand);
@@ -804,11 +804,10 @@ public class HycopyProxyPlugin {
                 : registryService.findServerType(targetName).orElse(ServerType.UNKNOWN);
         if (targetType.isBuild()) {
             boolean allowed;
-            String denialMessage = CommonMessages.NO_PERMISSION_COMMAND;
+            String denialMessage = CommonMessages.BUILD_SERVER_NOT_INVITED;
             try {
                 UUID uuid = event.getPlayer().getUniqueId();
-                allowed = (rankResolver != null && rankResolver.isStaff(uuid))
-                        || (buildWhitelistStore != null && buildWhitelistStore.isWhitelisted(uuid));
+                allowed = buildWhitelistStore != null && buildWhitelistStore.isWhitelisted(uuid);
             } catch (RuntimeException ex) {
                 logger.warn("Failed to check build whitelist access for {}: {}", event.getPlayer().getUniqueId(), ex.getMessage());
                 allowed = false;

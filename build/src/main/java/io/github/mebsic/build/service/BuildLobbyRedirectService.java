@@ -1,12 +1,8 @@
 package io.github.mebsic.build.service;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mongodb.client.MongoCollection;
 import io.github.mebsic.core.CorePlugin;
 import io.github.mebsic.core.manager.MongoManager;
-import io.github.mebsic.core.model.Rank;
 import io.github.mebsic.core.service.PubSubService;
 import io.github.mebsic.core.store.BuildWhitelistStore;
 import io.github.mebsic.core.util.CommonMessages;
@@ -33,10 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BuildLobbyRedirectService {
     private static final String BUNGEE_CHANNEL = "BungeeCord";
-    private static final String PROFILE_COMMAND_CHANNEL = "profile_command_action";
-    private static final String SET_RANK_ACTION = "SET_RANK";
-    private static final int MAX_PROFILE_RESOLUTION_ATTEMPTS = 20;
-    private static final long PROFILE_RESOLUTION_RETRY_TICKS = 5L;
     private static final long ACCESS_REFRESH_TICKS = 100L;
 
     private final JavaPlugin plugin;
@@ -45,8 +37,8 @@ public class BuildLobbyRedirectService {
     private final String group;
     private final String currentServerId;
     private final int staleSeconds;
-    private final Map<UUID, BukkitTask> pendingValidationTasks;
     private final Set<UUID> redirectInFlight;
+    private final Set<UUID> admittedPlayers;
     private final Map<UUID, Boolean> pendingWhitelistChecks;
     private BukkitTask accessRefreshTask;
     private volatile boolean shuttingDown;
@@ -61,8 +53,8 @@ public class BuildLobbyRedirectService {
         this.group = corePlugin == null ? "" : safeString(corePlugin.getConfig().getString("server.group", ""));
         this.currentServerId = corePlugin == null ? "" : safeString(corePlugin.getConfig().getString("server.id", ""));
         this.staleSeconds = Math.max(0, staleSeconds);
-        this.pendingValidationTasks = new ConcurrentHashMap<>();
         this.redirectInFlight = ConcurrentHashMap.newKeySet();
+        this.admittedPlayers = ConcurrentHashMap.newKeySet();
         this.pendingWhitelistChecks = new ConcurrentHashMap<>();
         this.shuttingDown = false;
     }
@@ -70,41 +62,21 @@ public class BuildLobbyRedirectService {
     public void start() {
         PubSubService pubSub = corePlugin == null ? null : corePlugin.getPubSubService();
         if (pubSub != null) {
-            pubSub.subscribe(PROFILE_COMMAND_CHANNEL, this::handleProfileCommandPayload);
             pubSub.subscribe(NetworkConstants.BUILD_WHITELIST_UPDATE_CHANNEL, this::handleWhitelistUpdate);
         }
         accessRefreshTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : plugin.getServer().getOnlinePlayers()) {
-                Rank rank = accessService == null ? null : accessService.resolveRank(player);
-                if (rank != null && !rank.isAtLeast(Rank.STAFF)) {
-                    validateWhitelistAccess(player.getUniqueId(), false);
-                }
+                validateWhitelistAccess(player.getUniqueId(), false);
             }
         }, ACCESS_REFRESH_TICKS, ACCESS_REFRESH_TICKS);
     }
 
-    public void validateAccess(Player player, int attempt) {
+    public void validateAccess(Player player) {
         if (player == null || !player.isOnline() || shuttingDown) {
             return;
         }
 
-        UUID uuid = player.getUniqueId();
-        Rank rank = accessService == null ? null : accessService.resolveRank(player);
-
-        if (rank == null && attempt < MAX_PROFILE_RESOLUTION_ATTEMPTS) {
-            scheduleValidationRetry(uuid, attempt + 1);
-            return;
-        }
-
-        cancelValidation(uuid);
-        if (rank != null && rank.isAtLeast(Rank.STAFF)) {
-            if (accessService != null) {
-                accessService.applyBuildDefaults(player);
-            }
-            return;
-        }
-
-        validateWhitelistAccess(uuid, true);
+        validateWhitelistAccess(player.getUniqueId(), true);
     }
 
     private void validateWhitelistAccess(UUID uuid, boolean applyDefaults) {
@@ -119,28 +91,32 @@ public class BuildLobbyRedirectService {
         }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             boolean whitelisted = false;
-            String denialMessage = CommonMessages.NO_PERMISSION_COMMAND;
+            boolean checkFailed = false;
             try {
                 BuildWhitelistStore store = corePlugin == null ? null : corePlugin.getBuildWhitelistStore();
                 whitelisted = store != null && store.isWhitelisted(uuid);
             } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Failed to check build whitelist access for " + uuid + ": " + ex.getMessage());
-                denialMessage = CommonMessages.BUILD_SERVER_ACCESS_CHECK_FAILED;
+                checkFailed = true;
             }
             boolean allowed = whitelisted;
-            String message = denialMessage;
+            boolean failed = checkFailed;
             runOnMainThread(() -> {
                 boolean applyRequestedDefaults = Boolean.TRUE.equals(pendingWhitelistChecks.remove(uuid));
                 Player player = plugin.getServer().getPlayer(uuid);
                 if (player == null || !player.isOnline()) {
                     return;
                 }
-                if (allowed || (accessService != null && accessService.isStaff(player))) {
+                if (allowed) {
+                    admittedPlayers.add(uuid);
                     if (applyRequestedDefaults && accessService != null) {
                         accessService.applyBuildDefaults(player);
                     }
                     return;
                 }
+                boolean wasAdmitted = admittedPlayers.remove(uuid);
+                String message = failed ? CommonMessages.BUILD_SERVER_ACCESS_CHECK_FAILED
+                        : wasAdmitted ? CommonMessages.BUILD_SERVER_REMOVED : CommonMessages.BUILD_SERVER_NOT_INVITED;
                 player.setOp(false);
                 redirectUnauthorizedPlayer(uuid, message);
             });
@@ -165,8 +141,8 @@ public class BuildLobbyRedirectService {
             return;
         }
         UUID uuid = player.getUniqueId();
-        cancelValidation(uuid);
         redirectInFlight.remove(uuid);
+        admittedPlayers.remove(uuid);
     }
 
     public void shutdown() {
@@ -175,92 +151,9 @@ public class BuildLobbyRedirectService {
             accessRefreshTask.cancel();
             accessRefreshTask = null;
         }
-        for (BukkitTask task : pendingValidationTasks.values()) {
-            if (task != null) {
-                task.cancel();
-            }
-        }
-        pendingValidationTasks.clear();
         redirectInFlight.clear();
+        admittedPlayers.clear();
         pendingWhitelistChecks.clear();
-    }
-
-    private void handleProfileCommandPayload(String payload) {
-        if (payload == null || payload.trim().isEmpty() || shuttingDown) {
-            return;
-        }
-
-        JsonObject root;
-        try {
-            JsonElement parsed = JsonParser.parseString(payload);
-            if (parsed == null || !parsed.isJsonObject()) {
-                return;
-            }
-            root = parsed.getAsJsonObject();
-        } catch (Exception ignored) {
-            return;
-        }
-
-        String action = safeJsonString(root, "action");
-        if (!SET_RANK_ACTION.equalsIgnoreCase(action)) {
-            return;
-        }
-
-        UUID uuid = parseUuid(safeJsonString(root, "targetUuid"));
-        Rank rank = parseRank(safeJsonString(root, "rankName"));
-        if (uuid == null || rank == null) {
-            return;
-        }
-
-        runOnMainThread(() -> {
-            if (shuttingDown) {
-                return;
-            }
-            Player target = Bukkit.getPlayer(uuid);
-            if (target == null || !target.isOnline()) {
-                return;
-            }
-            if (rank.isAtLeast(Rank.STAFF)) {
-                if (accessService != null) {
-                    accessService.applyBuildDefaults(target);
-                }
-                return;
-            }
-            validateWhitelistAccess(uuid, false);
-        });
-    }
-
-    private void scheduleValidationRetry(UUID uuid, int attempt) {
-        if (uuid == null || shuttingDown) {
-            return;
-        }
-        cancelValidation(uuid);
-        BukkitTask task = plugin.getServer().getScheduler().runTaskLater(
-                plugin,
-                () -> {
-                    pendingValidationTasks.remove(uuid);
-                    if (shuttingDown) {
-                        return;
-                    }
-                    Player online = plugin.getServer().getPlayer(uuid);
-                    if (online == null || !online.isOnline()) {
-                        return;
-                    }
-                    validateAccess(online, attempt);
-                },
-                PROFILE_RESOLUTION_RETRY_TICKS
-        );
-        pendingValidationTasks.put(uuid, task);
-    }
-
-    private void cancelValidation(UUID uuid) {
-        if (uuid == null) {
-            return;
-        }
-        BukkitTask task = pendingValidationTasks.remove(uuid);
-        if (task != null) {
-            task.cancel();
-        }
     }
 
     private void redirectUnauthorizedPlayer(UUID uuid, String message) {
@@ -436,17 +329,6 @@ public class BuildLobbyRedirectService {
         plugin.getServer().getScheduler().runTask(plugin, task);
     }
 
-    private Rank parseRank(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Rank.valueOf(raw.trim().toUpperCase(Locale.ROOT));
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
     private UUID parseUuid(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
             return null;
@@ -455,17 +337,6 @@ public class BuildLobbyRedirectService {
             return UUID.fromString(raw.trim());
         } catch (Exception ignored) {
             return null;
-        }
-    }
-
-    private String safeJsonString(JsonObject root, String key) {
-        if (root == null || key == null || !root.has(key) || root.get(key).isJsonNull()) {
-            return "";
-        }
-        try {
-            return safeString(root.get(key).getAsString());
-        } catch (Exception ignored) {
-            return "";
         }
     }
 

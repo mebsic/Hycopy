@@ -9,6 +9,8 @@ public final class CommonMessages {
     public static final String PLAYER_NOT_FOUND_COMMAND = "That player was not found!";
     public static final String NO_SERVERS_AVAILABLE = "No servers are available! Please try again later.";
     public static final String BUILD_SERVER_NOT_ONLINE = "The build server is not online! Please try again later.";
+    public static final String BUILD_SERVER_NOT_INVITED = "You are not invited to this server!";
+    public static final String BUILD_SERVER_REMOVED = "You have been removed from the build server!";
     public static final String BUILD_SERVER_ACCESS_CHECK_FAILED = "Failed to check build server access! Please try again later.";
     public static final String PROFILE_LOADING = "Your profile is loading!";
     public static final String TARGET_PROFILE_LOADING_COMMAND = "That player's profile is loading!";

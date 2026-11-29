@@ -55,10 +55,8 @@ commands:
   buildmode:
     usage: /buildmode
     aliases: [togglebuildmode]
-  invite:
-    usage: /invite <player>
-  remove:
-    usage: /remove <player>
+  invites:
+    usage: /invites
   firework:
     usage: /firework
     aliases: [fw]
@@ -72,6 +70,7 @@ commands:
     usage: /parkour [start/reset/checkpoint/cancel]
   spawn:
     usage: /spawn
+    aliases: [stuck]
   news:
     usage: /news
   help:

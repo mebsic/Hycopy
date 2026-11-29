@@ -42,7 +42,7 @@ public class BuildPlayerListener implements Listener {
         Player player = event.getPlayer();
         teleportToJoinWorld(player);
         if (lobbyRedirectService != null) {
-            lobbyRedirectService.validateAccess(player, 0);
+            lobbyRedirectService.validateAccess(player);
         }
     }
 
@@ -57,7 +57,7 @@ public class BuildPlayerListener implements Listener {
                 return;
             }
             if (lobbyRedirectService != null) {
-                lobbyRedirectService.validateAccess(player, 0);
+                lobbyRedirectService.validateAccess(player);
             }
         });
     }

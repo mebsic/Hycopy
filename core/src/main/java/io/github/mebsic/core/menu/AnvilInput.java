@@ -24,6 +24,11 @@ public final class AnvilInput {
 
     public static void open(Plugin plugin, Player player, String inputHint,
                             Consumer<String> onConfirm, Runnable onCancel) {
+        open(plugin, player, inputHint, SEARCH_LABEL, onConfirm, onCancel);
+    }
+
+    public static void open(Plugin plugin, Player player, String inputHint, String actionLabel,
+                            Consumer<String> onConfirm, Runnable onCancel) {
         ItemStack input = new ItemStack(Material.PAPER);
         ItemMeta inputMeta = input.getItemMeta();
         inputMeta.setDisplayName(" ");
@@ -32,11 +37,11 @@ public final class AnvilInput {
 
         ItemStack output = new ItemStack(Material.PAPER);
         ItemMeta outputMeta = output.getItemMeta();
-        outputMeta.setDisplayName(SEARCH_LABEL);
+        outputMeta.setDisplayName(actionLabel);
         output.setItemMeta(outputMeta);
 
         final boolean[] confirmed = {false};
-        SearchInput search = new SearchInput();
+        SearchInput search = new SearchInput(actionLabel);
         AnvilGUI gui = new AnvilGUI.Builder()
                 .plugin(plugin)
                 .disableGeyserCompat()
@@ -109,10 +114,15 @@ public final class AnvilInput {
     }
 
     private static final class SearchInput {
+        private final String actionLabel;
         private String query = "";
 
+        private SearchInput(String actionLabel) {
+            this.actionLabel = actionLabel;
+        }
+
         private String readQuery(String outputName) {
-            if (SEARCH_LABEL.equals(outputName)) {
+            if (actionLabel.equals(outputName)) {
                 return query;
             }
             return outputName == null ? "" : outputName.trim();
@@ -121,11 +131,11 @@ public final class AnvilInput {
         private boolean update(Inventory inventory) {
             ItemStack output = inventory.getItem(AnvilGUI.Slot.OUTPUT);
             ItemMeta meta = output == null ? null : output.getItemMeta();
-            if (meta == null || SEARCH_LABEL.equals(meta.getDisplayName())) {
+            if (meta == null || actionLabel.equals(meta.getDisplayName())) {
                 return false;
             }
             query = readQuery(meta.getDisplayName());
-            meta.setDisplayName(SEARCH_LABEL);
+            meta.setDisplayName(actionLabel);
             output.setItemMeta(meta);
             inventory.setItem(AnvilGUI.Slot.OUTPUT, output);
             return true;

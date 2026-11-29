@@ -60,7 +60,7 @@ public class BuildPlugin extends JavaPlugin {
         hubImageDisplayListener.start();
 
         for (Player player : getServer().getOnlinePlayers()) {
-            lobbyRedirectService.validateAccess(player, 0);
+            lobbyRedirectService.validateAccess(player);
         }
     }
 

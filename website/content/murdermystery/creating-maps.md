@@ -56,7 +56,7 @@ docker/development/maps/murdermystery/<worldDirectory>/
 
 ## Build Server Workflow
 
-1. Join the build server with `/build` (staff or invited players).
+1. Join the build server with `/build` (a whitelist entry is required for every player, including staff).
 2. Teleport into the target world.
 3. Run:
 
@@ -71,7 +71,15 @@ Use explicit game types:
 
 Notes:
 
-- Staff can run `/invite <player>` and `/remove <player>` on the build server. Neither command has aliases. Invites persist in the configured MongoDB database's `build_whitelist` collection, keyed by the player's UUID. Removing a non-staff player redirects them to a lobby.
+- Whitelisted staff can run `/invites` on the build server. The paginated menu lists invited players; click a head to remove that player, or click **Invite** to enter a player name in an anvil menu. The command has no aliases.
+- Invites persist in the configured MongoDB database's `build_whitelist` collection, keyed by the player's UUID. Removing any player, including staff, redirects them to a lobby.
+- To grant the first staff member access, manually insert a document into `build_whitelist` with their UUID string as `_id` and their Minecraft username as `name`:
+
+  ```json
+  { "_id": "00000000-0000-0000-0000-000000000000", "name": "YourName" }
+  ```
+
+  Replace both values with the staff member's actual UUID and username. There is no automatic staff whitelist entry.
 - `/edit` remains staff only.
 - `/edit` is blocked in world named `world`.
 - Hub/game edit mode must match world naming rule.
