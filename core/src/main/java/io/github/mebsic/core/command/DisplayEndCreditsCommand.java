@@ -11,11 +11,17 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 public class DisplayEndCreditsCommand implements CommandExecutor {
+    private static final long COOLDOWN_MS = 5_000L;
     private static final int END_CREDITS_REASON = 4;
     private static final float END_CREDITS_VALUE = 1.0F;
 
     private final CorePlugin plugin;
+    private final Map<UUID, Long> cooldownUntilByPlayer = new HashMap<>();
 
     public DisplayEndCreditsCommand(CorePlugin plugin) {
         this.plugin = plugin;
@@ -39,12 +45,18 @@ public class DisplayEndCreditsCommand implements CommandExecutor {
         }
 
         if (args[0].equalsIgnoreCase("all")) {
+            if (!tryStartCooldown(player)) {
+                return true;
+            }
             return displayForAll(sender);
         }
 
         Player target = Bukkit.getPlayerExact(args[0]);
         if (target == null) {
             sender.sendMessage(ChatColor.RED + CommonMessages.PLAYER_NOT_FOUND_COMMAND);
+            return true;
+        }
+        if (!tryStartCooldown(player)) {
             return true;
         }
 
@@ -54,6 +66,18 @@ public class DisplayEndCreditsCommand implements CommandExecutor {
         }
 
         sender.sendMessage(ChatColor.RED + "Failed!");
+        return true;
+    }
+
+    private boolean tryStartCooldown(Player player) {
+        long now = System.currentTimeMillis();
+        cooldownUntilByPlayer.entrySet().removeIf(entry -> entry.getValue() <= now);
+        UUID uuid = player.getUniqueId();
+        if (cooldownUntilByPlayer.containsKey(uuid)) {
+            player.sendMessage(ChatColor.RED + CommonMessages.COMMAND_ON_COOLDOWN);
+            return false;
+        }
+        cooldownUntilByPlayer.put(uuid, now + COOLDOWN_MS);
         return true;
     }
 

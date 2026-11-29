@@ -145,7 +145,8 @@ public final class InvitesMenu extends Menu {
         }
         set(inventory, CLOSE_SLOT, item(Material.BARRIER, ChatColor.RED + "Close"));
         ItemStack invite = item(Material.SKULL_ITEM, ChatColor.GREEN + "Invite",
-                ChatColor.GRAY + "Invite a player to the server.");
+                ChatColor.GRAY + "Use this feature to easily invite a",
+                ChatColor.GRAY + "specific player.");
         invite.setDurability((short) 3);
         set(inventory, INVITE_SLOT, invite);
         if (page < totalPages(players)) {

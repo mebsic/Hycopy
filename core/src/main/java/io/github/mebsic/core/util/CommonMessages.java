@@ -3,6 +3,7 @@ package io.github.mebsic.core.util;
 public final class CommonMessages {
     public static final String DONE = "Done!";
     public static final String NO_PERMISSION_COMMAND = "You don't have permission to run that command!";
+    public static final String COMMAND_ON_COOLDOWN = "That command is on cooldown!";
     public static final String ONLY_PLAYERS_COMMAND = "That command is only available for players!";
     public static final String LOBBY_ONLY_COMMAND = "That command is only available in a lobby!";
     public static final String UNAVAILABLE_ON_SERVER_COMMAND = "That command is not available on this server!";
