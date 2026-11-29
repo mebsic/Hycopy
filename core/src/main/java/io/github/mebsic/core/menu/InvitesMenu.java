@@ -109,7 +109,7 @@ public final class InvitesMenu extends Menu {
                     cancel();
                     return;
                 }
-                if (!menu.refreshHeads(viewer.getOpenInventory().getTopInventory())) {
+                if (!menu.refreshHeads(viewer, viewer.getOpenInventory().getTopInventory())) {
                     cancel();
                 }
             }
@@ -133,7 +133,7 @@ public final class InvitesMenu extends Menu {
             InvitedPlayer target = players.get(start + index);
             int slot = PLAYER_SLOTS[index];
             slots.put(slot, target);
-            set(inventory, slot, target.head(plugin));
+            set(inventory, slot, target.head(plugin, viewer.getUniqueId()));
         }
         if (players.isEmpty()) {
             ItemStack empty = item(Material.STAINED_GLASS_PANE, ChatColor.RED + "No invited players!");
@@ -153,10 +153,10 @@ public final class InvitesMenu extends Menu {
         }
     }
 
-    private boolean refreshHeads(Inventory inventory) {
+    private boolean refreshHeads(Player viewer, Inventory inventory) {
         boolean loading = false;
         for (Map.Entry<Integer, InvitedPlayer> slot : slots.entrySet()) {
-            ItemStack head = slot.getValue().head(plugin);
+            ItemStack head = slot.getValue().head(plugin, viewer.getUniqueId());
             if (!Objects.equals(head, inventory.getItem(slot.getKey()))) {
                 set(inventory, slot.getKey(), head);
             }
@@ -210,9 +210,13 @@ public final class InvitesMenu extends Menu {
         if (busy || !canManage(plugin, viewer)) {
             return;
         }
+        UUID viewerId = viewer.getUniqueId();
+        if (!inviting && viewerId.equals(targetId)) {
+            viewer.sendMessage(ChatColor.RED + "You cannot remove yourself!");
+            return;
+        }
         BuildWhitelistStore store = plugin.getBuildWhitelistStore();
         Inventory previousInventory = viewer.getOpenInventory().getTopInventory();
-        UUID viewerId = viewer.getUniqueId();
         busy = true;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -249,9 +253,8 @@ public final class InvitesMenu extends Menu {
                 updated.sort(PLAYER_ORDER);
                 String message = inviting
                         ? target.name + (changed ? " has been invited!" : " is already invited!")
-                        : name + (changed ? " was removed from the whitelist!" : " is not invited!");
-                completeChange(viewer, previousInventory, updated, (changed ? ChatColor.GREEN : ChatColor.RED) + message,
-                        !inviting && viewerId.equals(uuid));
+                        : name + (changed ? " was removed!" : " is not invited!");
+                completeChange(viewer, previousInventory, updated, (changed ? ChatColor.GREEN : ChatColor.RED) + message, false);
             } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Failed to update the build whitelist: " + ex.getMessage());
                 completeChange(viewer, previousInventory, players,
@@ -360,7 +363,7 @@ public final class InvitesMenu extends Menu {
                     + RankFormatUtil.baseColor(rank, prefixColor) + name;
         }
 
-        private ItemStack head(CorePlugin plugin) {
+        private ItemStack head(CorePlugin plugin, UUID viewerId) {
             if (icon != null && texture != null) {
                 return icon;
             }
@@ -372,7 +375,9 @@ public final class InvitesMenu extends Menu {
                 icon = CustomHeadUtil.createPlayerHead(texture);
                 ItemMeta meta = icon.getItemMeta();
                 meta.setDisplayName(displayName);
-                meta.setLore(Arrays.asList("", ChatColor.YELLOW + "Click to remove!"));
+                if (!uuid.equals(viewerId)) {
+                    meta.setLore(Arrays.asList("", ChatColor.YELLOW + "Click to remove!"));
+                }
                 icon.setItemMeta(meta);
             }
             return icon;

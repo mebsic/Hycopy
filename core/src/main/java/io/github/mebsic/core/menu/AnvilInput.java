@@ -64,7 +64,11 @@ public final class AnvilInput {
                 .onClose(snapshot -> {
                     if (!confirmed[0]) {
                         Bukkit.getScheduler().runTask(plugin, () -> {
-                            if (player.isOnline() && player.getOpenInventory().getType() == InventoryType.CRAFTING) {
+                            if (!player.isOnline()) {
+                                return;
+                            }
+                            InventoryType type = player.getOpenInventory().getType();
+                            if (type == InventoryType.CRAFTING || type == InventoryType.CREATIVE) {
                                 onCancel.run();
                             }
                         });
