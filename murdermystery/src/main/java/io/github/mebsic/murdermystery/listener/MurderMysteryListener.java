@@ -1144,7 +1144,7 @@ public class MurderMysteryListener implements Listener {
             return -1;
         }
         for (int index = 0; index < KNIFE_THROW_TICK_SOUND_COUNT; index++) {
-            long soundTick = 1L + ((windupTicks - 1L) * index / KNIFE_THROW_TICK_SOUND_COUNT);
+            long soundTick = 1L + 4L * index;
             if (elapsedTicks == soundTick) {
                 return index;
             }
