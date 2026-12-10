@@ -137,9 +137,9 @@ public class MurderMysteryListener implements Listener {
     private static final Sound ARROW_KNIFE_CLANK_SOUND = resolveCompatibleSound("ITEM_BREAK", "ENTITY_ITEM_BREAK");
     private static final float ARROW_KNIFE_CLANK_VOLUME = 1.0F;
     private static final float ARROW_KNIFE_CLANK_PITCH = 1.35F;
-    private static final Sound KNIFE_THROW_TICK_SOUND = resolveCompatibleSound("CLICK", "UI_BUTTON_CLICK", "NOTE_STICKS", "BLOCK_NOTE_BLOCK_HAT");
-    private static final float KNIFE_THROW_TICK_VOLUME = 0.8F;
-    private static final float[] KNIFE_THROW_TICK_PITCHES = {1.05F, 1.2F, 1.35F};
+    private static final Sound KNIFE_THROW_TICK_SOUND = resolveCompatibleSound("NOTE_STICKS", "BLOCK_NOTE_BLOCK_HAT");
+    private static final float KNIFE_THROW_TICK_VOLUME = 1.0F;
+    private static final float[] KNIFE_THROW_TICK_PITCHES = {0.7F, 0.85F, 1.0F};
     private static final int KNIFE_THROW_TICK_SOUND_COUNT = KNIFE_THROW_TICK_PITCHES.length;
     private static final Sound KNIFE_THROW_RELEASE_SOUND = resolveCompatibleSound("ENDERDRAGON_WINGS", "ENTITY_ENDER_DRAGON_FLAP");
     private static final float KNIFE_THROW_RELEASE_VOLUME = 1.0F;
@@ -1167,7 +1167,7 @@ public class MurderMysteryListener implements Listener {
             return;
         }
         try {
-            player.playSound(player.getLocation(), sound, volume, pitch);
+            player.playSound(player.getEyeLocation(), sound, volume, pitch);
         } catch (IllegalArgumentException ignored) {
             // Sound enum mismatch on legacy/newer API variants.
         }

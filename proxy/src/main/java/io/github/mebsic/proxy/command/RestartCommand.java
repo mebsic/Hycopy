@@ -25,10 +25,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class RestartCommand implements SimpleCommand {
     private static final DurationOption[] DURATION_OPTIONS = new DurationOption[]{
@@ -50,8 +51,7 @@ public class RestartCommand implements SimpleCommand {
     private final RankResolver rankResolver;
     private final ServerRegistryService registryService;
     private final Logger logger;
-    private final AtomicBoolean restartInProgress = new AtomicBoolean(false);
-    private final List<ScheduledTask> scheduledTasks = new CopyOnWriteArrayList<ScheduledTask>();
+    private final Map<String, PendingRestart> activeRestarts = new ConcurrentHashMap<>();
 
     public RestartCommand(ProxyServer proxy,
                           Object plugin,
@@ -95,16 +95,16 @@ public class RestartCommand implements SimpleCommand {
             return;
         }
 
-        if (!restartInProgress.compareAndSet(false, true)) {
+        PendingRestart restart = new PendingRestart();
+        if (activeRestarts.putIfAbsent(normalizeToken(targetServer), restart) != null) {
             player.sendMessage(Component.text("A restart has already started!", NamedTextColor.RED));
             return;
         }
 
-        cancelScheduledTasks();
         player.sendMessage(Component.text(CommonMessages.DONE + " ", NamedTextColor.GREEN)
                 .append(Component.text("(" + duration.display + ", " + reason.name() + ")", NamedTextColor.DARK_GRAY)));
-        scheduleBroadcasts(duration.totalSeconds, reason, targetServer);
-        scheduleFinalRestart(duration.totalSeconds, targetServer, targetService);
+        scheduleBroadcasts(duration.totalSeconds, reason, targetServer, restart);
+        scheduleFinalRestart(duration.totalSeconds, targetServer, targetService, restart);
     }
 
     @Override
@@ -191,17 +191,21 @@ public class RestartCommand implements SimpleCommand {
         }
     }
 
-    private void scheduleBroadcasts(int totalSeconds, RestartReason reason, String targetServer) {
+    private void scheduleBroadcasts(int totalSeconds, RestartReason reason, String targetServer, PendingRestart restart) {
         for (int interval : BROADCAST_INTERVALS_SECONDS) {
             if (interval > totalSeconds) {
                 continue;
             }
             long delaySeconds = Math.max(0L, totalSeconds - interval);
             final int secondsRemaining = interval;
-            ScheduledTask task = proxy.getScheduler().buildTask(plugin, () -> broadcastRestartSoon(secondsRemaining, reason, targetServer))
+            ScheduledTask task = proxy.getScheduler().buildTask(plugin, () -> {
+                        if (activeRestarts.get(normalizeToken(targetServer)) == restart) {
+                            broadcastRestartSoon(secondsRemaining, reason, targetServer);
+                        }
+                    })
                     .delay(delaySeconds, TimeUnit.SECONDS)
                     .schedule();
-            scheduledTasks.add(task);
+            restart.tasks.add(task);
         }
     }
 
@@ -258,17 +262,19 @@ public class RestartCommand implements SimpleCommand {
         return expected.equalsIgnoreCase(playerServer);
     }
 
-    private void scheduleFinalRestart(int totalSeconds, String targetServer, String targetService) {
-        ScheduledTask task = proxy.getScheduler().buildTask(plugin, () -> restartNow(targetServer, targetService))
+    private void scheduleFinalRestart(int totalSeconds, String targetServer, String targetService, PendingRestart restart) {
+        ScheduledTask task = proxy.getScheduler().buildTask(plugin, () -> restartNow(targetServer, targetService, restart))
                 .delay(totalSeconds, TimeUnit.SECONDS)
                 .schedule();
-        scheduledTasks.add(task);
+        restart.tasks.add(task);
     }
 
-    private void restartNow(String targetServer, String targetService) {
-        restartInProgress.set(false);
+    private void restartNow(String targetServer, String targetService, PendingRestart restart) {
+        if (!activeRestarts.remove(normalizeToken(targetServer), restart)) {
+            return;
+        }
         // Keep this lightweight/non-blocking so restart scheduling never stalls proxy work.
-        scheduledTasks.clear();
+        restart.tasks.clear();
         if (registryService != null) {
             registryService.markServerRestarting(targetServer);
         }
@@ -448,14 +454,17 @@ public class RestartCommand implements SimpleCommand {
         return value == null ? null : value.trim();
     }
 
-    public boolean cancelRestart() {
-        boolean hadActiveRestart = restartInProgress.getAndSet(false);
-        cancelScheduledTasks();
-        return hadActiveRestart;
+    public boolean cancelRestart(String targetServer) {
+        PendingRestart restart = activeRestarts.remove(normalizeToken(targetServer));
+        if (restart == null) {
+            return false;
+        }
+        cancelScheduledTasks(restart);
+        return true;
     }
 
-    private void cancelScheduledTasks() {
-        for (ScheduledTask task : scheduledTasks) {
+    private void cancelScheduledTasks(PendingRestart restart) {
+        for (ScheduledTask task : restart.tasks) {
             if (task == null) {
                 continue;
             }
@@ -465,7 +474,7 @@ public class RestartCommand implements SimpleCommand {
                 logger.warn("Failed to cancel scheduled /restart task!", ex);
             }
         }
-        scheduledTasks.clear();
+        restart.tasks.clear();
     }
 
     private String joinArgs(String[] args, int startIndex) {
@@ -551,6 +560,10 @@ public class RestartCommand implements SimpleCommand {
             return "";
         }
         return token.replace("_", "");
+    }
+
+    private static final class PendingRestart {
+        private final List<ScheduledTask> tasks = new CopyOnWriteArrayList<>();
     }
 
     private static final class DurationOption {

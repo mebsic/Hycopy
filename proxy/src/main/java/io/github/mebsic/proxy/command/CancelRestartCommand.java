@@ -29,7 +29,10 @@ public class CancelRestartCommand implements SimpleCommand {
             return;
         }
 
-        if (restartCommand == null || !restartCommand.cancelRestart()) {
+        String targetServer = player.getCurrentServer()
+                .map(connection -> connection.getServerInfo().getName())
+                .orElse("");
+        if (restartCommand == null || !restartCommand.cancelRestart(targetServer)) {
             player.sendMessage(Component.text("A restart has not started yet!", NamedTextColor.RED));
             return;
         }
