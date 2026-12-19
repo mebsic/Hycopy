@@ -1,6 +1,9 @@
-x-network-env: &network-env
+x-mongo-env: &mongo-env
   MONGO_URI: "mongodb://${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}@mongo:27017/${MONGO_APP_DATABASE:-hycopy}?authSource=${MONGO_APP_DATABASE:-hycopy}"
   MONGO_DATABASE: "${MONGO_APP_DATABASE:-hycopy}"
+
+x-network-env: &network-env
+  <<: *mongo-env
   REDIS_HOST: redis
   REDIS_PORT: "6379"
   REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
@@ -17,6 +20,9 @@ services:
       - "${MONGO_BIND_IP:-127.0.0.1}:${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo-data:/data/db
+    networks:
+      - default
+      - limbo
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok'"]
       interval: 10s
@@ -64,7 +70,7 @@ services:
       ROLLOUT_RESTART_MODE: "${ROLLOUT_RESTART_MODE:-rebuild}"
       ROLLOUT_MIN_HUB_REPLICAS: "${ROLLOUT_MIN_HUB_REPLICAS:-2}"
       ROLLOUT_MIN_GAME_REPLICAS: "${ROLLOUT_MIN_GAME_REPLICAS:-4}"
-      ROLLOUT_RESTART_SERVICE_ORDER: "${ROLLOUT_RESTART_SERVICE_ORDER:-murder-mystery-hub,murder-mystery-game,build,velocity}"
+      ROLLOUT_RESTART_SERVICE_ORDER: "${ROLLOUT_RESTART_SERVICE_ORDER:-murder-mystery-hub,murder-mystery-game,build,limbo,velocity}"
       ROLLOUT_RESTART_TIMEOUT_SECONDS: "${ROLLOUT_RESTART_TIMEOUT_SECONDS:-10}"
       ROLLOUT_COMPOSE_WORKDIR: "${PWD}"
       ROLLOUT_COMPOSE_FILE: "${PWD}/docker-compose.yml"
@@ -302,6 +308,22 @@ services:
       retries: 5
     mem_limit: 8g
 
+  limbo:
+    image: hycopy-limbo
+    build: ./limbo
+    depends_on:
+      control-panel:
+        condition: service_healthy
+    environment: *mongo-env
+    command: ["/maps/limbo"]
+    volumes:
+      - ./docker/production/maps:/maps:ro
+      - ./docker/production/plugins:/bootstrap/plugins:ro
+    networks:
+      - limbo
+    restart: unless-stopped
+    mem_limit: 256m
+
   velocity:
     container_name: proxy
     image: hycopy-proxy
@@ -313,6 +335,9 @@ services:
         USER_AGENT: "hycopy-docker/2.0 (https://example.net)"
     ports:
       - "25565:25565"
+    networks:
+      - default
+      - limbo
     depends_on:
       murder-mystery-hub:
         condition: service_healthy
@@ -351,6 +376,10 @@ services:
       timeout: 3s
       retries: 5
     mem_limit: 1g
+
+networks:
+  limbo:
+    internal: true
 
 volumes:
   mongo-data:

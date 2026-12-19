@@ -25,6 +25,7 @@ import io.github.mebsic.core.command.MysteryDustCommand;
 import io.github.mebsic.core.command.NetworkLevelCommand;
 import io.github.mebsic.core.command.NewsCommand;
 import io.github.mebsic.core.command.ParkourCommand;
+import io.github.mebsic.core.command.ProfileCommand;
 import io.github.mebsic.core.command.PunishmentHistoryCommand;
 import io.github.mebsic.core.command.RankCommand;
 import io.github.mebsic.core.command.RankColorCommand;
@@ -44,6 +45,7 @@ import io.github.mebsic.core.listener.GameplayRulesListener;
 import io.github.mebsic.core.listener.HeightLimitListener;
 import io.github.mebsic.core.listener.HubItemListener;
 import io.github.mebsic.core.listener.InventoryLockListener;
+import io.github.mebsic.core.listener.LobbyActivityListener;
 import io.github.mebsic.core.listener.MenuListener;
 import io.github.mebsic.core.listener.PunishmentListener;
 import io.github.mebsic.core.menu.FindMenu;
@@ -207,6 +209,12 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         getServer().getServicesManager().register(CoreApi.class, this, this, ServicePriority.Normal);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new GameplayRulesListener(this), this);
+        if (serverType.isHub()) {
+            LobbyActivityListener activity = new LobbyActivityListener(this);
+            getServer().getMessenger().registerOutgoingPluginChannel(this, NetworkConstants.LOBBY_ACTIVITY_CHANNEL);
+            getServer().getPluginManager().registerEvents(activity, this);
+            Bukkit.getScheduler().runTaskTimer(this, activity::reportActivity, 20L, 20L);
+        }
         if (serverType.isHub() || serverType.isGame()) {
             getServer().getPluginManager().registerEvents(new HeightLimitListener(), this);
         }
@@ -264,6 +272,9 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         }
         if (getCommand("networklevel") != null) {
             getCommand("networklevel").setExecutor(new NetworkLevelCommand(this));
+        }
+        if (getCommand("profile") != null) {
+            getCommand("profile").setExecutor(new ProfileCommand(this));
         }
         if (getCommand("gold") != null) {
             getCommand("gold").setExecutor(new GoldCommand(this));

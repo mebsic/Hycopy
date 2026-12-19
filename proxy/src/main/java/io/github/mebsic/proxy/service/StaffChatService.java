@@ -35,14 +35,14 @@ public class StaffChatService {
     }
 
     public void broadcastChat(Player sender, String message) {
-        if (sender == null || message == null) {
+        if (sender == null || message == null || LimboService.isInLimbo(sender)) {
             return;
         }
         storeStaffChatMessage(sender, message);
         String renderedMessage = renderMessage(sender.getUniqueId(), message, "§f");
         String formattedSender = formatStatusName(sender);
         proxy.getAllPlayers().forEach(target -> {
-            if (isStaff(target.getUniqueId())) {
+            if (!LimboService.isInLimbo(target) && isStaff(target.getUniqueId())) {
                 target.sendMessage(Components.staffChat(formattedSender, renderedMessage));
             }
         });
@@ -88,7 +88,7 @@ public class StaffChatService {
         }
         String formattedName = formatStatusName(player);
         proxy.getAllPlayers().forEach(target -> {
-            if (canReceiveStatusBroadcast(target.getUniqueId())) {
+            if (!LimboService.isInLimbo(target) && canReceiveStatusBroadcast(target.getUniqueId())) {
                 target.sendMessage(Components.staffStatus(formattedName, joined));
             }
         });

@@ -68,7 +68,7 @@ public class WatchdogAnnouncementService {
         Component warning = Component.text("Blacklisted modifications are a bannable offense!", NamedTextColor.RED);
 
         for (Player player : proxy.getAllPlayers()) {
-            if (player == null) {
+            if (player == null || LimboService.isInLimbo(player)) {
                 continue;
             }
             player.sendMessage(empty);

@@ -20,6 +20,8 @@ When you click **Save Map**, the build plugin:
    - applies rotation/active defaults
 6. Reloads the world and teleports you back.
 
+In `/edit LIMBO`, **Limbo Spawn** saves your position and facing and publishes the End world. **Save Map** publishes the world using the saved spawn. Both export `level.dat` and `DIM1/region/` to `docker/production/maps/limbo/`. **Locations** shows the saved coordinates and lets you teleport there. **Delete All Locations** appears when a spawn is saved and clears that spawn. Set a new spawn before restarting Limbo. **Close** dismisses the menu. See the [Limbo setup](/docker-quickstart#limbo-world).
+
 ## Rotation and Active Map Behavior
 
 On build edits/exports:

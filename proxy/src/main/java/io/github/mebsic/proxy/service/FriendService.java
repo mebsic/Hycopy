@@ -393,10 +393,14 @@ public class FriendService {
         if (player == null) {
             return;
         }
+        updatePresence(player, player.getCurrentServer().map(server -> server.getServerInfo().getName()).orElse(null));
+    }
+
+    public void updatePresence(Player player, String serverName) {
         UUID uuid = player.getUniqueId();
         String name = player.getUsername();
         rememberName(uuid, name);
-        FriendPresence online = resolveOnlinePresence(player);
+        FriendPresence online = resolveOnlinePresence(serverName);
         presenceByPlayer.put(uuid, online);
         persistPresence(uuid, name, online);
     }
@@ -429,7 +433,7 @@ public class FriendService {
                 continue;
             }
             try {
-                proxy.getPlayer(friendId).ifPresent(friend ->
+                proxy.getPlayer(friendId).filter(friend -> !LimboService.isInLimbo(friend)).ifPresent(friend ->
                         friend.sendMessage(Components.friendStatus(formattedName, joined))
                 );
             } catch (Throwable ignored) {
@@ -554,7 +558,7 @@ public class FriendService {
             return;
         }
         String formattedTargetName = formatNameWithRank(targetId);
-        proxy.getPlayer(senderId).ifPresent(sender -> {
+        proxy.getPlayer(senderId).filter(sender -> !LimboService.isInLimbo(sender)).ifPresent(sender -> {
             sender.sendMessage(FriendComponents.longSeparator());
             sender.sendMessage(Components.friendRequestExpired(formattedTargetName));
             sender.sendMessage(FriendComponents.longSeparator());
@@ -674,10 +678,7 @@ public class FriendService {
         }
     }
 
-    private FriendPresence resolveOnlinePresence(Player player) {
-        String serverName = player.getCurrentServer()
-                .map(server -> server.getServerInfo().getName())
-                .orElse(null);
+    private FriendPresence resolveOnlinePresence(String serverName) {
         ServerType type = resolveServerType(serverName);
         String state = null;
         if (registryService != null && serverName != null && !serverName.trim().isEmpty()) {

@@ -23,7 +23,6 @@ import java.util.regex.Pattern;
 import java.util.UUID;
 
 public class PunishmentService {
-    private static final String PUNISHMENT_CHANNEL = "punishment_action";
     private static final String PUNISHMENT_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private static final int PUNISHMENT_ID_LENGTH = 10;
     private static final Pattern URL_PATTERN = Pattern.compile("(https?://\\S+|www\\.\\S+)", Pattern.CASE_INSENSITIVE);
@@ -267,7 +266,7 @@ public class PunishmentService {
         runOnMainThread(() -> applyActionLocally(action));
         if (pubSub != null) {
             try {
-                pubSub.publish(PUNISHMENT_CHANNEL, gson.toJson(action));
+                pubSub.publish(NetworkConstants.PUNISHMENT_CHANNEL, gson.toJson(action));
             } catch (Exception ignored) {
                 // Local enforcement already ran; ignore pub/sub failures.
             }
@@ -278,7 +277,7 @@ public class PunishmentService {
         if (pubSub == null || plugin == null) {
             return;
         }
-        pubSub.subscribe(PUNISHMENT_CHANNEL, this::handleRemoteAction);
+        pubSub.subscribe(NetworkConstants.PUNISHMENT_CHANNEL, this::handleRemoteAction);
     }
 
     private void handleRemoteAction(String payload) {
@@ -658,7 +657,7 @@ public class PunishmentService {
         }
     }
 
-    private static class PunishmentAction {
+    public static final class PunishmentAction {
         private String serverId;
         private String type;
         private String targetUuid;
@@ -678,6 +677,18 @@ public class PunishmentService {
             this.targetUuid = targetUuid;
             this.message = message;
             this.announceBanRemoval = announceBanRemoval;
+        }
+
+        public String getType() {
+            return type;
+        }
+
+        public String getTargetUuid() {
+            return targetUuid;
+        }
+
+        public String getMessage() {
+            return message;
         }
     }
 }

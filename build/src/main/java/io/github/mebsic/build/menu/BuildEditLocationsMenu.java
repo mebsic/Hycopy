@@ -95,7 +95,9 @@ public class BuildEditLocationsMenu extends Menu {
             }
             lore.add("");
             lore.add(ChatColor.YELLOW + "Click to teleport!");
-            lore.add(ChatColor.DARK_GRAY + "Right-click to delete");
+            if (entry.getType() != BuildMapConfigService.MapLocationType.LIMBO_SPAWN) {
+                lore.add(ChatColor.DARK_GRAY + "Right-click to delete");
+            }
             set(inventory, LOCATION_SLOTS[i], buildLocationItem(entry, lore));
         }
         // Re-apply footer controls so they always stay visible in submenus.
@@ -141,7 +143,7 @@ public class BuildEditLocationsMenu extends Menu {
             return;
         }
         BuildMapConfigService.MapLocationEntry entry = view.entries.get(absoluteIndex);
-        if (click.isRightClick()) {
+        if (click.isRightClick() && entry.getType() != BuildMapConfigService.MapLocationType.LIMBO_SPAWN) {
             boolean removed = mapConfigService != null
                     && mapConfigService.deleteMapLocationFromMenu(player, gameType, worldDirectory, entry);
             if (!removed) {
@@ -222,6 +224,9 @@ public class BuildEditLocationsMenu extends Menu {
         }
         if (entry.getType() == BuildMapConfigService.MapLocationType.HUB_SPAWN) {
             return resolveHubSpawnMaterial();
+        }
+        if (entry.getType() == BuildMapConfigService.MapLocationType.LIMBO_SPAWN) {
+            return Material.NETHER_STAR;
         }
         if (entry.getType() == BuildMapConfigService.MapLocationType.WAITING_SPAWN) {
             Material redBed = Material.matchMaterial("RED_BED");

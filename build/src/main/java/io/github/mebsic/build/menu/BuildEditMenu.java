@@ -63,21 +63,21 @@ public class BuildEditMenu extends Menu {
             return;
         }
         inventory.clear();
-
-        boolean hasLocations = hasLocations();
         set(inventory, closeSlot(), item(Material.BARRIER, ChatColor.RED + "Close"));
+        set(inventory, exportSlot(), exportWorldItem());
+        boolean hasLocations = hasLocations();
+        set(inventory, locationsSlot(), hasLocations ? locationsItem() : noLocationsItem());
         if (hasLocations) {
             set(inventory, deleteSlot(), deleteMapItem());
+        }
+        if (gameType == ServerType.LIMBO) {
+            set(inventory, primaryActionSlot(), item(Material.NETHER_STAR, ChatColor.GREEN + "Limbo Spawn",
+                    ChatColor.GRAY + "This will set the Limbo spawn.", "", ChatColor.YELLOW + "Click to set!"));
+            return;
         }
 
         set(inventory, primaryActionSlot(), primaryActionItem(player));
         set(inventory, secondaryActionSlot(), secondaryActionItem());
-        if (hasLocations) {
-            set(inventory, locationsSlot(), locationsItem());
-        } else {
-            set(inventory, locationsSlot(), noLocationsItem());
-        }
-        set(inventory, exportSlot(), exportWorldItem());
 
         if (isHubMode()) {
             set(inventory, BOTTOM_LEFT_SLOT, parkourItem(player));
@@ -103,6 +103,22 @@ public class BuildEditMenu extends Menu {
             player.closeInventory();
             return;
         }
+        if (slot == locationsSlot()) {
+            if (!hasLocations()) {
+                player.closeInventory();
+                player.sendMessage(ChatColor.RED + "There are no locations for this map!");
+                return;
+            }
+            new BuildEditLocationsMenu(mapConfigService, gameType, worldDirectory, this, 1).open(player);
+            return;
+        }
+        if (slot == exportSlot()) {
+            if (mapConfigService != null) {
+                mapConfigService.exportWorldTemplateFromMenu(player, gameType, worldDirectory);
+            }
+            player.closeInventory();
+            return;
+        }
         if (slot == deleteSlot()) {
             if (!hasLocations()) {
                 return;
@@ -111,6 +127,13 @@ public class BuildEditMenu extends Menu {
                 mapConfigService.clearMapLocationsFromMenu(player, gameType, worldDirectory);
             }
             player.closeInventory();
+            return;
+        }
+        if (gameType == ServerType.LIMBO) {
+            if (slot == primaryActionSlot() && mapConfigService != null) {
+                mapConfigService.setLimboSpawnFromMenu(player, worldDirectory);
+                player.closeInventory();
+            }
             return;
         }
         if (slot == primaryActionSlot()) {
@@ -141,22 +164,6 @@ public class BuildEditMenu extends Menu {
                     }
                     mapConfigService.addItemDropFromMenu(player, gameType, worldDirectory, held);
                 }
-            }
-            player.closeInventory();
-            return;
-        }
-        if (slot == locationsSlot()) {
-            if (!hasLocations()) {
-                player.closeInventory();
-                player.sendMessage(ChatColor.RED + "There are no locations for this map!");
-                return;
-            }
-            new BuildEditLocationsMenu(mapConfigService, gameType, worldDirectory, this, 1).open(player);
-            return;
-        }
-        if (slot == exportSlot()) {
-            if (mapConfigService != null) {
-                mapConfigService.exportWorldTemplateFromMenu(player, gameType, worldDirectory);
             }
             player.closeInventory();
             return;
@@ -326,10 +333,12 @@ public class BuildEditMenu extends Menu {
     }
 
     private ItemStack locationsItem() {
+        String description = gameType == ServerType.LIMBO ? "View the saved Limbo spawn."
+                : "Manage saved map locations for this map.";
         return item(
                 Material.COMPASS,
                 ChatColor.GREEN + "Locations",
-                ChatColor.GRAY + "Manage saved map locations for this map.",
+                ChatColor.GRAY + description,
                 "",
                 ChatColor.YELLOW + "Click to view!"
         );
@@ -337,10 +346,12 @@ public class BuildEditMenu extends Menu {
 
     private ItemStack exportWorldItem() {
         String modeLabel = isHubMode() ? "Hub" : "Game";
+        boolean limbo = gameType == ServerType.LIMBO;
         return item(
-                resolveExportMaterial(),
+                limbo ? Material.ENCHANTED_BOOK : resolveExportMaterial(),
                 ChatColor.GREEN + "Save Map",
-                ChatColor.GRAY + "This will save the world as a " + modeLabel + " map.",
+                ChatColor.GRAY + (limbo ? "This will save the Limbo map."
+                        : "This will save the world as a " + modeLabel + " map."),
                 "",
                 ChatColor.YELLOW + "Click to save!"
         );

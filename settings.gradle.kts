@@ -3,7 +3,7 @@ plugins {
 }
 
 rootProject.name = "Hycopy"
-include("core", "murdermystery", "proxy", "build")
+include("core", "murdermystery", "proxy", "build", "limbo")
 
 if (file("injector/build.gradle.kts").isFile) {
     include("injector")

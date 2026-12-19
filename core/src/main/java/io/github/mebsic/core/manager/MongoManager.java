@@ -23,6 +23,8 @@ public class MongoManager {
     public static final String RANK_GIFT_HISTORY_COLLECTION = "rank_gift_history";
     public static final String CHAT_MESSAGES_COLLECTION = "chat_messages";
     public static final String MURDER_MYSTERY_GAME_KEY = "murdermystery";
+    public static final String LIMBO_MAP_KEY = "limbo";
+    public static final String LIMBO_SPAWN_KEY = "spawn";
 
     public static final String MAP_CONFIG_DEFAULT_GAME_KEY = MURDER_MYSTERY_GAME_KEY;
     public static final String MAP_SPAWNS_KEY = "spawns";

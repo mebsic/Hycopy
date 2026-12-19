@@ -24,11 +24,19 @@ public final class MojangApi {
     }
 
     public static UUID lookupUuid(String username) {
-        UUID uuid = fetchUuid(SERVICES_ENDPOINT + username);
-        if (uuid != null) {
-            return uuid;
+        PlayerIdentity identity = fetchIdentity(SERVICES_ENDPOINT + username);
+        if (identity == null) {
+            identity = fetchIdentity(MOJANG_ENDPOINT + username);
         }
-        return fetchUuid(MOJANG_ENDPOINT + username);
+        return identity == null ? null : identity.getUuid();
+    }
+
+    public static PlayerIdentity lookupIdentity(String username) {
+        if (username == null || !username.matches("[A-Za-z0-9_]{1,16}")) {
+            return null;
+        }
+        PlayerIdentity identity = fetchIdentity(SERVICES_ENDPOINT + username);
+        return identity != null && username.equalsIgnoreCase(identity.getName()) ? identity : null;
     }
 
     public static String lookupName(UUID uuid) {
@@ -104,7 +112,7 @@ public final class MojangApi {
         }
     }
 
-    private static UUID fetchUuid(String url) {
+    private static PlayerIdentity fetchIdentity(String url) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -123,8 +131,10 @@ public final class MojangApi {
                 if (!obj.has("id")) {
                     return null;
                 }
-                String raw = obj.get("id").getAsString();
-                return formatUuid(raw);
+                UUID uuid = formatUuid(obj.get("id").getAsString());
+                JsonElement name = obj.get("name");
+                return uuid == null ? null : new PlayerIdentity(uuid,
+                        name != null && name.isJsonPrimitive() ? name.getAsString() : null);
             }
         } catch (Exception ignored) {
             return null;
@@ -145,6 +155,24 @@ public final class MojangApi {
                 raw.substring(16, 20) + "-" +
                 raw.substring(20);
         return UUID.fromString(formatted);
+    }
+
+    public static final class PlayerIdentity {
+        private final UUID uuid;
+        private final String name;
+
+        private PlayerIdentity(UUID uuid, String name) {
+            this.uuid = uuid;
+            this.name = name;
+        }
+
+        public UUID getUuid() {
+            return uuid;
+        }
+
+        public String getName() {
+            return name;
+        }
     }
 
     private static final class CachedName {

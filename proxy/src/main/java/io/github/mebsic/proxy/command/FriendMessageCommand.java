@@ -9,6 +9,7 @@ import io.github.mebsic.core.util.MojangApi;
 import io.github.mebsic.proxy.service.BlockService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
 import io.github.mebsic.proxy.service.FriendService;
+import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PrivateMessageReplyService;
 import io.github.mebsic.proxy.service.RankResolver;
 import io.github.mebsic.proxy.util.Components;
@@ -53,6 +54,9 @@ public class FriendMessageCommand implements SimpleCommand {
             return;
         }
         Player sender = (Player) invocation.source();
+        if (LimboService.isInLimbo(sender)) {
+            return;
+        }
         String[] args = invocation.arguments();
         if (args.length < 2) {
             sendInvalidUsage(sender);
@@ -89,8 +93,11 @@ public class FriendMessageCommand implements SimpleCommand {
             sender.sendMessage(Component.text("That player is offline!", NamedTextColor.RED));
             return;
         }
-        String message = renderMessage(sender.getUniqueId(), joinArgs(args, 1), "§7");
         Player recipient = target.get();
+        if (!LimboService.canReceivePrivateChat(sender, recipient)) {
+            return;
+        }
+        String message = renderMessage(sender.getUniqueId(), joinArgs(args, 1), "§7");
         friends.rememberName(sender.getUniqueId(), sender.getUsername());
         friends.rememberName(recipient.getUniqueId(), recipient.getUsername());
         String senderDisplay = formatRankedName(sender.getUniqueId(), sender.getUsername());

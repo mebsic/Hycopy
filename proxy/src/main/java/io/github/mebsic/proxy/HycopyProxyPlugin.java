@@ -3,6 +3,7 @@ package io.github.mebsic.proxy;
 import com.google.inject.Inject;
 import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
+import com.mongodb.MongoException;
 import io.github.mebsic.core.server.ServerRegistryStates;
 import io.github.mebsic.core.server.ServerType;
 import io.github.mebsic.core.store.BuildWhitelistStore;
@@ -31,6 +32,7 @@ import io.github.mebsic.proxy.command.ReplyCommand;
 import io.github.mebsic.proxy.command.RestartCommand;
 import io.github.mebsic.proxy.command.StaffChatCommand;
 import io.github.mebsic.proxy.command.UpdateCommand;
+import io.github.mebsic.proxy.command.VersionCommand;
 import io.github.mebsic.proxy.config.ConfigLoader;
 import io.github.mebsic.proxy.config.ProxyConfig;
 import io.github.mebsic.proxy.manager.MongoManager;
@@ -40,6 +42,7 @@ import io.github.mebsic.proxy.service.ChatChannelService;
 import io.github.mebsic.proxy.service.ChatMessageService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
 import io.github.mebsic.proxy.service.FriendService;
+import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PlayerNameService;
 import io.github.mebsic.proxy.service.PartyService;
 import io.github.mebsic.proxy.service.PrivateMessageReplyService;
@@ -67,6 +70,7 @@ import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyPingEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -155,6 +159,7 @@ public class HycopyProxyPlugin {
     private Favicon defaultFavicon;
     private Favicon maintenanceFavicon;
     private ServerRegistryService registryService;
+    private LimboService limboService;
     private QueueOrchestrator queueOrchestrator;
     private RankResolver rankResolver;
     private BuildWhitelistStore buildWhitelistStore;
@@ -247,6 +252,8 @@ public class HycopyProxyPlugin {
             registerCommand(commands, "h", hubCommand);
             registerCommand(commands, "l", hubCommand);
             registerCommand(commands, "lobby", hubCommand);
+            this.limboService = new LimboService(this, proxy, registryService, pubSub);
+            registerCommand(commands, "limbo", limboService);
             registerCommand(commands, "maintenance", new MaintenanceCommand(proxy, this, config, mongoDatabase, motdCache, rankResolver));
             this.updateCommand = new UpdateCommand(proxy, this, rankResolver, logger);
             registerCommand(commands, "update", this.updateCommand);
@@ -356,6 +363,7 @@ public class HycopyProxyPlugin {
             registerCommand(commands, "chat", chatCommand);
             registerCommand(commands, "staffchat", staffChatCommand);
             registerCommand(commands, "sc", staffChatCommand);
+            registerCommand(commands, "version", new VersionCommand(proxy, rankResolver, mongoDatabase));
             proxy.getChannelRegistrar().register(PLAY_AGAIN_INTENT_CHANNEL);
             proxy.getChannelRegistrar().register(PROTOCOL_VERSION_CHANNEL);
             proxy.getChannelRegistrar().register(FIND_TRANSFER_CHANNEL);
@@ -574,6 +582,12 @@ public class HycopyProxyPlugin {
     @Subscribe
     public void onKick(KickedFromServerEvent event) {
         String sourceServerName = event.getServer().getServerInfo().getName();
+        if (LimboService.isLimboServer(sourceServerName) || LimboService.isInLimbo(event.getPlayer())) {
+            if (!event.kickedDuringServerConnect()) {
+                disconnectWithKickReason(event);
+            }
+            return;
+        }
         String reason = kickReason(event);
         if (isConnectionThrottle(reason)) {
             disconnectWithKickReason(event);
@@ -728,6 +742,9 @@ public class HycopyProxyPlugin {
         }
 
         Player player = event.getPlayer();
+        if (LimboService.isInLimbo(player)) {
+            return;
+        }
         UUID playerId = player.getUniqueId();
         String message = currentResult.getMessage().orElse(event.getMessage());
         if (message == null) {
@@ -894,6 +911,9 @@ public class HycopyProxyPlugin {
         proxy.getChannelRegistrar().unregister(PLAY_AGAIN_INTENT_CHANNEL);
         proxy.getChannelRegistrar().unregister(PROTOCOL_VERSION_CHANNEL);
         proxy.getChannelRegistrar().unregister(FIND_TRANSFER_CHANNEL);
+        if (limboService != null) {
+            limboService.stop();
+        }
         recentPlayAgainIntents.clear();
         findTransfers.clear();
         if (queueOrchestrator != null) {
@@ -959,6 +979,24 @@ public class HycopyProxyPlugin {
     }
 
     @Subscribe
+    public void onFirstServerJoin(ServerPostConnectEvent event) {
+        MongoDatabase database = mongoDatabase;
+        Player player = event.getPlayer();
+        ProtocolVersion version = player.getProtocolVersion();
+        if (database == null || event.getPreviousServer() != null || !version.isSupported()) {
+            return;
+        }
+        try {
+            database.getCollection(MongoManager.PROFILES_COLLECTION).updateOne(
+                    new Document("uuid", player.getUniqueId().toString()),
+                    new Document("$set", new Document("name", player.getUsername())
+                            .append(NetworkConstants.LAST_PROTOCOL_VERSION_KEY, version.getProtocol())));
+        } catch (MongoException error) {
+            logger.warn("Could not save the joined Minecraft version for {}", player.getUniqueId(), error);
+        }
+    }
+
+    @Subscribe
     public void onServerConnected(ServerConnectedEvent event) {
         UUID playerId = event.getPlayer().getUniqueId();
         recentPlayAgainIntents.remove(playerId);
@@ -973,7 +1011,7 @@ public class HycopyProxyPlugin {
             deferredPostGameQueueRequests.remove(playerId);
         }
         if (friendService != null) {
-            friendService.updatePresence(event.getPlayer());
+            friendService.updatePresence(event.getPlayer(), connectedServerName);
         }
         if (partyService != null) {
             autoFollowPartyOnGameJoin(event.getPlayer(), connectedServerName, false);

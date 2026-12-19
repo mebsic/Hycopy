@@ -320,6 +320,12 @@ public class ServerRegistryService {
         return findHubServerFor(sourceType, null);
     }
 
+    public Optional<RegisteredServer> findAvailableHubServer() {
+        refreshIfStale(LOOKUP_REFRESH_MAX_AGE_MILLIS);
+        return Optional.ofNullable(pickBestHubEntry(ServerType.UNKNOWN, null))
+                .flatMap(entry -> proxy.getServer(entry.name));
+    }
+
     public Optional<RegisteredServer> findHubServerFor(ServerType sourceType, String excludedName) {
         refreshIfStale(LOOKUP_REFRESH_MAX_AGE_MILLIS);
         ServerType preferredHub = sourceType == null ? ServerType.UNKNOWN : sourceType.toHubType();

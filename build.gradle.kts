@@ -7,10 +7,14 @@ version = "1.0.0"
 buildDir = file(".root-build")
 
 subprojects {
-    apply(plugin = "java")
-
     group = rootProject.group
     version = rootProject.version
+
+    if (path == ":limbo") {
+        return@subprojects
+    }
+
+    apply(plugin = "java")
 
     java {
         sourceCompatibility = JavaVersion.VERSION_1_8

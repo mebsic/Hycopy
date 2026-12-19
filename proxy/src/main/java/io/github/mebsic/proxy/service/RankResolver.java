@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static io.github.mebsic.core.manager.MongoManager.PROFILE_VANISHED_KEY;
+
 public class RankResolver {
     private static final String COLOR_GRAY = "§7";
     private static final String COLOR_GREEN = "§a";
@@ -131,17 +133,28 @@ public class RankResolver {
     }
 
     public ProfileStatus resolveProfileStatus(UUID uuid) {
+        return resolveProfileStatus(uuid, false);
+    }
+
+    public ProfileStatus resolveVisibleProfileStatus(UUID uuid) {
+        return resolveProfileStatus(uuid, true);
+    }
+
+    private ProfileStatus resolveProfileStatus(UUID uuid, boolean hideVanished) {
         if (database == null || uuid == null) {
-            return null;
+            return hideVanished ? ProfileStatus.APPEAR_OFFLINE : null;
         }
         MongoCollection<Document> collection = database.getCollection(MongoManager.PROFILES_COLLECTION);
         Document profile;
         try {
             profile = collection.find(new Document("uuid", uuid.toString()))
-                    .projection(new Document(MongoManager.PROFILE_STATUS_KEY, 1))
+                    .projection(new Document(MongoManager.PROFILE_STATUS_KEY, 1).append(PROFILE_VANISHED_KEY, 1))
                     .first();
         } catch (Exception ex) {
-            return null;
+            return hideVanished ? ProfileStatus.APPEAR_OFFLINE : null;
+        }
+        if (hideVanished && profile != null && Boolean.TRUE.equals(profile.getBoolean(PROFILE_VANISHED_KEY))) {
+            return ProfileStatus.APPEAR_OFFLINE;
         }
         String status = profile == null ? null : profile.getString(MongoManager.PROFILE_STATUS_KEY);
         return ProfileStatus.fromStoredName(status);

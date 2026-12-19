@@ -6,6 +6,7 @@ public enum ServerType {
     MURDER_MYSTERY_HUB(ServerKind.HUB),
     MURDER_MYSTERY(ServerKind.GAME),
     BUILD(ServerKind.BUILD),
+    LIMBO(ServerKind.LIMBO),
     UNKNOWN(ServerKind.UNKNOWN);
 
     private final ServerKind kind;
@@ -85,6 +86,7 @@ public enum ServerType {
         HUB,
         GAME,
         BUILD,
+        LIMBO,
         UNKNOWN
     }
 }

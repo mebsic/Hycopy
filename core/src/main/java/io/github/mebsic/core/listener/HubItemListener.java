@@ -294,7 +294,7 @@ public class HubItemListener implements Listener {
         }
         if (PROFILE_NAME.equals(name) && isProfileItem(item.getType())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(ChatColor.RED + "Profiles are currently disabled!");
+            event.getPlayer().performCommand("profile");
             return;
         }
         if (isCollectiblesItem(item)) {
@@ -1581,10 +1581,7 @@ public class HubItemListener implements Listener {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(PROFILE_NAME);
-            meta.setLore(Arrays.asList(
-                    ChatColor.GRAY + "Right-click to browse quests, view achievements,",
-                    ChatColor.GRAY + "activate Network Boosters and more!"
-            ));
+            meta.setLore(Collections.singletonList(ChatColor.GRAY + "Right-click to view your profile!"));
             if (meta instanceof SkullMeta && player != null) {
                 applyProfileSkullOwner((SkullMeta) meta, player);
             }

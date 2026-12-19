@@ -8,6 +8,7 @@ import io.github.mebsic.core.util.MojangApi;
 import io.github.mebsic.proxy.service.BlockService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
 import io.github.mebsic.proxy.service.FriendService;
+import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PrivateMessageReplyService;
 import io.github.mebsic.proxy.service.RankResolver;
 import io.github.mebsic.proxy.util.Components;
@@ -222,7 +223,7 @@ public class FriendCommand implements SimpleCommand {
             return;
         }
         String senderFormattedName = friends.formatNameWithRank(player.getUniqueId());
-        proxy.getPlayer(targetId).ifPresent(target ->
+        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
                 sendFramed(target, FriendComponents.friendRequestNotificationLines(senderFormattedName, player.getUsername())));
         sendFramed(player,
                 Component.text("You sent a friend request to ", NamedTextColor.YELLOW)
@@ -259,7 +260,7 @@ public class FriendCommand implements SimpleCommand {
                 Component.text("You are now friends with ", NamedTextColor.GREEN)
                         .append(colorName(targetId, name)));
         Component accepter = colorName(player.getUniqueId(), player.getUsername());
-        proxy.getPlayer(targetId).ifPresent(target ->
+        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
                 sendFramed(target, accepter.append(Component.text(" accepted your friend request!", NamedTextColor.YELLOW)))
         );
     }
@@ -396,7 +397,7 @@ public class FriendCommand implements SimpleCommand {
                         .append(colorName(targetId, name))
                         .append(Component.text(" from your friends list!", NamedTextColor.YELLOW)));
         Component remover = LEGACY.deserialize(friends.formatNameWithRank(player.getUniqueId()));
-        proxy.getPlayer(targetId).ifPresent(target ->
+        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
                 sendFramed(target,
                         remover.append(Component.text(" removed you from their friends list!", NamedTextColor.YELLOW))));
     }
@@ -601,6 +602,9 @@ public class FriendCommand implements SimpleCommand {
     }
 
     private void handleMessage(Player player, String[] args) {
+        if (LimboService.isInLimbo(player)) {
+            return;
+        }
         if (args.length < 3) {
             sendInvalidUsage(player, cmd("msg <player> <message>"));
             return;
@@ -644,6 +648,9 @@ public class FriendCommand implements SimpleCommand {
         }
         friends.rememberName(sender.getUniqueId(), sender.getUsername());
         proxy.getPlayer(targetId).ifPresentOrElse(target -> {
+            if (!LimboService.canReceivePrivateChat(sender, target)) {
+                return;
+            }
             friends.rememberName(target.getUniqueId(), target.getUsername());
             String senderDisplay = friends.formatNameWithRank(sender.getUniqueId());
             String targetDisplay = friends.formatNameWithRank(target.getUniqueId());
@@ -801,8 +808,9 @@ public class FriendCommand implements SimpleCommand {
                     .append(Component.text("Busy", NamedTextColor.DARK_PURPLE)
                             .decoration(TextDecoration.BOLD, false));
         } else {
-            String safeLocation = describeOnlineLocation(friendId, presence);
-            entry = name.append(Component.text(" is in a " + safeLocation, NamedTextColor.YELLOW)
+            String location = resolvePresenceServerType(friendId, presence) == ServerType.LIMBO
+                    ? "Limbo" : "a " + describeOnlineLocation(friendId, presence);
+            entry = name.append(Component.text(" is in " + location, NamedTextColor.YELLOW)
                     .decoration(TextDecoration.BOLD, false));
         }
         long friendSince = viewer == null ? 0L : friends.getFriendSince(viewer.getUniqueId(), friendId);
@@ -878,10 +886,7 @@ public class FriendCommand implements SimpleCommand {
     }
 
     private ProfileStatus resolveProfileStatus(UUID friendId) {
-        if (rankResolver == null) {
-            return null;
-        }
-        return rankResolver.resolveProfileStatus(friendId);
+        return rankResolver == null ? ProfileStatus.APPEAR_OFFLINE : rankResolver.resolveVisibleProfileStatus(friendId);
     }
 
     private ServerType resolvePresenceServerType(UUID friendId, FriendService.FriendPresence presence) {

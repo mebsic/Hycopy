@@ -9,15 +9,22 @@ import io.github.mebsic.core.model.Stats;
 import io.github.mebsic.core.util.RankColorUtil;
 import io.github.mebsic.core.util.HycopyExperienceUtil;
 import io.github.mebsic.core.util.GiftedRankUtil;
+import io.github.mebsic.core.util.MojangApi;
+import io.github.mebsic.core.util.NetworkConstants;
 import io.github.mebsic.core.manager.MongoManager;
 import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.ReplaceOptions;
 import com.mongodb.client.model.Projections;
+import com.mongodb.client.model.ReturnDocument;
+import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.Updates;
 import com.mongodb.client.result.UpdateResult;
 import org.bson.Document;
+import org.bson.conversions.Bson;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -111,6 +118,25 @@ public class ProfileStore {
         return doc != null;
     }
 
+    public Profile loadByName(String name) {
+        Document doc = findByCurrentName(mongo.getProfiles(), name, null);
+        if (doc == null) {
+            return null;
+        }
+        return readProfile(doc, UUID.fromString(doc.getString("uuid")), doc.getString("name"));
+    }
+
+    public static Document findByCurrentName(MongoCollection<Document> profiles, String name, Bson projection) {
+        MojangApi.PlayerIdentity identity = MojangApi.lookupIdentity(name);
+        if (identity == null) {
+            return null;
+        }
+        return profiles.findOneAndUpdate(
+                eq("uuid", identity.getUuid().toString()),
+                Updates.set("name", identity.getName()),
+                new FindOneAndUpdateOptions().projection(projection).returnDocument(ReturnDocument.AFTER));
+    }
+
     public LoadResult loadWithState(UUID uuid, String name) {
         MongoCollection<Document> collection = mongo.getProfiles();
         Document doc = collection.find(eq("uuid", uuid.toString())).first();
@@ -123,6 +149,10 @@ public class ProfileStore {
                     new Document("$set", new Document("buildModeExpiresAt", 0L))
             );
         }
+        return new LoadResult(readProfile(doc, uuid, name), false);
+    }
+
+    private Profile readProfile(Document doc, UUID uuid, String name) {
         String storedName = doc.getString("name");
         if (storedName == null || storedName.trim().isEmpty()) {
             storedName = name;
@@ -308,7 +338,7 @@ public class ProfileStore {
         for (CosmeticType type : CosmeticType.values()) {
             profile.getFavorites().get(type).retainAll(profile.getUnlocked().get(type));
         }
-        return new LoadResult(profile, false);
+        return profile;
     }
 
     public void save(Profile profile) {
@@ -427,7 +457,11 @@ public class ProfileStore {
                 .append("lastRandomKnifeSkin", profile.getLastRandomKnifeSkin())
                 .append("stats", stats)
                 .append(MongoManager.PROFILE_COSMETICS_KEY, cosmetics);
-        collection.replaceOne(eq("uuid", profile.getUuid().toString()), doc, new ReplaceOptions().upsert(true));
+        collection.updateOne(eq("uuid", profile.getUuid().toString()), Arrays.asList(
+                new Document("$project", new Document(NetworkConstants.LAST_PROTOCOL_VERSION_KEY, 1)),
+                new Document("$replaceWith", new Document("$mergeObjects", Arrays.asList(
+                        "$$ROOT", new Document("$literal", doc))))
+        ), new UpdateOptions().upsert(true));
     }
 
     private Document buildKnifeMeta(String id) {

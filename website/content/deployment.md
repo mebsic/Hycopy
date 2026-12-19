@@ -17,9 +17,9 @@ The Docker stack manages the Minecraft network. Its internal control-panel servi
 
 ### Rollout target selection defaults
 
-- If `ROLLOUT_INCLUDE_SERVICES` and `ROLLOUT_INCLUDE_PREFIXES` are unset, restart targets default to all non-excluded Compose services (`murder-mystery-hub`, `murder-mystery-game`, `build`, `velocity`).
+- If `ROLLOUT_INCLUDE_SERVICES` and `ROLLOUT_INCLUDE_PREFIXES` are unset, restart targets default to all non-excluded Compose services (`murder-mystery-hub`, `murder-mystery-game`, `build`, `limbo`, `velocity`).
 - Service order default:
-  - `ROLLOUT_RESTART_SERVICE_ORDER=murder-mystery-hub,murder-mystery-game,build,velocity`
+  - `ROLLOUT_RESTART_SERVICE_ORDER=murder-mystery-hub,murder-mystery-game,build,limbo,velocity`
 
 ### Rollout mode defaults
 

@@ -20,6 +20,7 @@ config-version = "2.7"
 [servers]
 	try = ["placeholder"]
 	placeholder = "127.0.0.1:1"
+	limbo = "limbo:25565"
 [forced-hosts]
 [advanced]
 	bungee-plugin-message-channel = true

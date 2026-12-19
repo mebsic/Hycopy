@@ -8,6 +8,7 @@ import io.github.mebsic.core.server.ServerType;
 import io.github.mebsic.core.util.CommonMessages;
 import io.github.mebsic.core.util.HubMessageUtil;
 import io.github.mebsic.proxy.config.ProxyConfig;
+import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.ServerRegistryService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -38,6 +39,12 @@ public class HubCommand implements SimpleCommand {
         }
 
         Player player = (Player) invocation.source();
+        if (LimboService.isInLimbo(player)) {
+            registry.findAvailableHubServer().ifPresentOrElse(
+                    hub -> player.createConnectionRequest(hub).fireAndForget(),
+                    () -> player.sendMessage(Component.text(CommonMessages.NO_SERVERS_AVAILABLE, NamedTextColor.RED)));
+            return;
+        }
         if (registry != null) {
             registry.refresh();
         }

@@ -20,12 +20,41 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Updates.unset;
 
 public class MapConfigStore {
     private final MongoManager mongo;
 
     public MapConfigStore(MongoManager mongo) {
         this.mongo = mongo;
+    }
+
+    public Document loadLimboSpawn() {
+        MongoCollection<Document> collection = collection();
+        if (collection == null) {
+            throw new IllegalStateException("MongoDB map config store is unavailable.");
+        }
+        Document map = collection.find(eq("_id", MongoManager.LIMBO_MAP_KEY)).first();
+        return map == null ? null : map.get(MongoManager.LIMBO_SPAWN_KEY, Document.class);
+    }
+
+    public void saveLimboSpawn(Document spawn) {
+        MongoCollection<Document> collection = collection();
+        if (collection == null) {
+            throw new IllegalStateException("MongoDB map config store is unavailable.");
+        }
+        Document map = new Document("_id", MongoManager.LIMBO_MAP_KEY)
+                .append(MongoManager.LIMBO_SPAWN_KEY, spawn);
+        collection.replaceOne(eq("_id", MongoManager.LIMBO_MAP_KEY), map, new ReplaceOptions().upsert(true));
+    }
+
+    public boolean clearLimboSpawn() {
+        MongoCollection<Document> collection = collection();
+        if (collection == null) {
+            throw new IllegalStateException("MongoDB map config store is unavailable.");
+        }
+        return collection.updateOne(eq("_id", MongoManager.LIMBO_MAP_KEY), unset(MongoManager.LIMBO_SPAWN_KEY))
+                .getModifiedCount() > 0;
     }
 
     public void ensureDefaults(String gameKey) {

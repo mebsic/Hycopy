@@ -600,6 +600,7 @@ preload_build_world_templates() {
   for game_root in "${map_root}"/*; do
     [[ -d "${game_root}" ]] || continue
     game_key="$(basename "${game_root}")"
+    [[ "${game_key}" == "limbo" ]] && continue
     for map_dir in "${game_root}"/*; do
       [[ -d "${map_dir}" ]] || continue
       map_name="$(basename "${map_dir}")"
@@ -880,6 +881,18 @@ if [[ "${SERVER_KIND,,}" == "build" ]]; then
   preload_build_world_templates "${MAP_ROOT}" "${DATA_DIR}" "${FORCE_MAP_COPY}"
   if [[ -n "${MAP_ROOT_DEVELOPMENT}" && "${MAP_ROOT_DEVELOPMENT}" != "${MAP_ROOT}" ]]; then
     preload_build_world_templates "${MAP_ROOT_DEVELOPMENT}" "${DATA_DIR}" "${FORCE_MAP_COPY}"
+  fi
+  if [[ -n "${MAP_ROOT_DEVELOPMENT}" && -d "${MAP_ROOT_DEVELOPMENT}/limbo" && ! -e "${DATA_DIR}/limbo" ]]; then
+    limbo_source="${MAP_ROOT_DEVELOPMENT}/limbo"
+    if [[ ! -f "${limbo_source}/level.dat" || ! -d "${limbo_source}/DIM1/region" ]]; then
+      echo "[bootstrap] Limbo requires level.dat and DIM1/region/ in ${limbo_source}." >&2
+      exit 1
+    fi
+    limbo_import="$(mktemp -d "${DATA_DIR}/.limbo-import.XXXXXX")"
+    mkdir "${limbo_import}/DIM1"
+    cp -a "${limbo_source}/level.dat" "${limbo_import}/"
+    cp -a "${limbo_source}/DIM1/region" "${limbo_import}/DIM1/"
+    mv "${limbo_import}" "${DATA_DIR}/limbo"
   fi
 fi
 

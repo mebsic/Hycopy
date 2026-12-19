@@ -3,6 +3,7 @@ package io.github.mebsic.build.command;
 import io.github.mebsic.build.menu.BuildEditMenu;
 import io.github.mebsic.build.service.BuildAccessService;
 import io.github.mebsic.build.service.BuildMapConfigService;
+import io.github.mebsic.core.manager.MongoManager;
 import io.github.mebsic.core.server.ServerType;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
@@ -32,6 +33,12 @@ public class EditCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         World world = player.getWorld();
         String worldDirectory = world == null ? "" : safe(world.getName());
+        ServerType gameType = args != null && args.length == 1
+                ? mapConfigService.parseGameType(args[0], worldDirectory) : ServerType.UNKNOWN;
+        if (gameType == ServerType.LIMBO && !mapConfigService.isWorldTypeCompatible(gameType, worldDirectory)) {
+            player.sendMessage(ChatColor.RED + "The world must be named \"" + MongoManager.LIMBO_MAP_KEY + "\" to edit it!");
+            return true;
+        }
         if (worldDirectory.isEmpty()) {
             sendEmptyWorldMessage(player, "current world");
             return true;
@@ -51,7 +58,6 @@ public class EditCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        ServerType gameType = mapConfigService.parseGameType(args[0], worldDirectory);
         if (gameType == null || gameType == ServerType.UNKNOWN) {
             sendAvailableGameTypes(player, true);
             return true;
@@ -107,6 +113,12 @@ public class EditCommand implements CommandExecutor, TabCompleter {
         String worldLabel = safe(worldDirectory);
         if (worldLabel.isEmpty()) {
             worldLabel = "current world";
+        }
+        if (MongoManager.LIMBO_MAP_KEY.equals(worldDirectory)) {
+            String mapType = gameType.isHub() ? "hub" : "game";
+            player.sendMessage(ChatColor.RED + "You cannot edit the world \"" + worldLabel + "\" as a "
+                    + mapType + " map because it is a Limbo map!");
+            return;
         }
         boolean hubWorld = mapConfigService.isHubMap(worldDirectory);
         if (hubWorld && gameType.isGame()) {

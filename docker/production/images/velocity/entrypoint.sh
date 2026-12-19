@@ -111,20 +111,33 @@ configure_viaversion() {
   tmp_file="$(mktemp)"
   if awk -v interval="${interval}" '
     BEGIN { updated = 0 }
-    /^[[:space:]]*velocity-ping-interval:/ {
+    /^velocity-ping-interval:/ {
       print "velocity-ping-interval: " interval
       updated = 1
       next
     }
+    /^velocity-servers:[[:space:]]*(\{\})?[[:space:]]*(#.*)?$/ {
+      print "velocity-servers:"
+      print "  limbo: 47"
+      servers = 1
+      in_servers = 1
+      next
+    }
+    in_servers && /^[[:space:]]+limbo:/ { next }
+    /^[^[:space:]#]/ { in_servers = 0 }
     { print }
     END {
       if (!updated) {
         print "velocity-ping-interval: " interval
       }
+      if (!servers) {
+        print "velocity-servers:"
+        print "  limbo: 47"
+      }
     }
   ' "${input_file}" > "${tmp_file}"; then
     mv "${tmp_file}" "${config_file}"
-    echo "[bootstrap] ViaVersion velocity-ping-interval set to ${interval}s."
+    echo "[bootstrap] ViaVersion ping interval set to ${interval}s and Limbo pinned to protocol 47."
   else
     echo "[bootstrap] Failed to configure ViaVersion velocity-ping-interval." >&2
     rm -f "${tmp_file}"

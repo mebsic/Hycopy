@@ -55,6 +55,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class BuildMapConfigService {
+    public static final String LIMBO_SPAWN_SAVE_FAILED = ChatColor.RED + "Failed to set the Limbo spawn!";
+    private static final Path LIMBO_REGION_DIRECTORY = Paths.get("DIM1", "region");
     private static final DecimalFormat COORD_FORMAT = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
     private static final DecimalFormat NUMBER_FORMAT = new DecimalFormat("#,###", DecimalFormatSymbols.getInstance(Locale.US));
     private static final double HOLOGRAM_LINE_SPACING = 0.30d;
@@ -141,6 +143,9 @@ public class BuildMapConfigService {
     }
 
     public ServerType parseGameType(String input) {
+        if (ServerType.LIMBO.name().equalsIgnoreCase(input)) {
+            return ServerType.LIMBO;
+        }
         String normalized = normalizeTypeToken(input);
         if (normalized.isEmpty() || !hasExplicitSuffix(normalized)) {
             return ServerType.UNKNOWN;
@@ -191,6 +196,10 @@ public class BuildMapConfigService {
 
     public boolean isWorldTypeCompatible(ServerType gameType, String worldDirectory) {
         ServerType type = gameType == null ? ServerType.UNKNOWN : gameType;
+        boolean limboWorld = MongoManager.LIMBO_MAP_KEY.equals(worldDirectory);
+        if (type == ServerType.LIMBO || limboWorld) {
+            return type == ServerType.LIMBO && limboWorld;
+        }
         if (type == ServerType.UNKNOWN || type.isBuild()) {
             return true;
         }
@@ -205,37 +214,74 @@ public class BuildMapConfigService {
     }
 
     public void exportWorldTemplateFromMenu(Player player, ServerType gameType, String worldDirectory) {
+        exportWorldTemplate(player, gameType, worldDirectory, false);
+    }
+
+    public void setLimboSpawnFromMenu(Player player, String worldDirectory) {
+        exportWorldTemplate(player, ServerType.LIMBO, worldDirectory, true);
+    }
+
+    private void exportWorldTemplate(Player player, ServerType gameType, String worldDirectory, boolean setLimboSpawn) {
         if (player == null || gameType == null || gameType == ServerType.UNKNOWN) {
             return;
         }
+        boolean limbo = gameType == ServerType.LIMBO;
         if (corePlugin == null) {
-            player.sendMessage(ChatColor.RED + "Build export is unavailable right now!");
+            reportExportFailure(player, limbo, "Build export is unavailable right now!");
             return;
         }
 
         String mapWorld = safeString(worldDirectory);
-        if (mapWorld.isEmpty() && player.getWorld() != null) {
+        if (!limbo && mapWorld.isEmpty() && player.getWorld() != null) {
             mapWorld = safeString(player.getWorld().getName());
         }
         if (mapWorld.isEmpty()) {
-            player.sendMessage(ChatColor.RED + "Failed to resolve the map world!");
+            reportExportFailure(player, limbo, "Failed to resolve the map world!");
             return;
         }
 
-        String gameKey = gameKeyForType(gameType);
+        String gameKey = limbo ? MongoManager.LIMBO_MAP_KEY : gameKeyForType(gameType);
         if (gameKey.isEmpty()) {
-            player.sendMessage(ChatColor.RED + "Failed to resolve game key for that game type!");
+            reportExportFailure(player, limbo, "Failed to resolve game key for that game type!");
             return;
         }
 
-        World sourceWorld = resolveWorldByName(mapWorld);
+        World sourceWorld = limbo ? Bukkit.getWorld(mapWorld) : resolveWorldByName(mapWorld);
         if (sourceWorld == null) {
-            player.sendMessage(ChatColor.RED + "World \"" + mapWorld + "\" is not loaded.");
+            reportExportFailure(player, limbo, "World \"" + mapWorld + "\" is not loaded.");
             return;
+        }
+        MapConfigStore limboStore = limbo ? mapConfigStore() : null;
+        Location playerLocation = player.getLocation();
+        Location limboSpawn = null;
+        if (limbo) {
+            if (playerLocation.getWorld() != sourceWorld || !MongoManager.LIMBO_MAP_KEY.equals(sourceWorld.getName())
+                    || sourceWorld.getEnvironment() != World.Environment.THE_END) {
+                reportExportFailure(player, true, "The editor must be in the Limbo End world.");
+                return;
+            }
+            if (limboStore == null) {
+                reportExportFailure(player, true, "MongoDB map config store is unavailable!");
+                return;
+            }
+            try {
+                limboSpawn = setLimboSpawn ? playerLocation : loadLimboSpawn(limboStore, sourceWorld);
+            } catch (RuntimeException ex) {
+                reportExportFailure(player, true, "Failed to load the Limbo spawn!\n" + safeString(ex.getMessage()));
+                return;
+            }
+            if (limboSpawn == null) {
+                reportExportFailure(player, true, "Set the Limbo spawn before saving the map.");
+                return;
+            }
+            if (!isValidLimboSpawn(limboSpawn)) {
+                reportExportFailure(player, true, "Limbo spawn coordinates or rotation are invalid.");
+                return;
+            }
         }
         File sourceFolder = sourceWorld.getWorldFolder();
         if (sourceFolder == null || !sourceFolder.isDirectory()) {
-            player.sendMessage(ChatColor.RED + "World folder is missing for \"" + sourceWorld.getName() + "\".");
+            reportExportFailure(player, limbo, "World folder is missing for \"" + sourceWorld.getName() + "\".");
             return;
         }
         for (Player occupant : sourceWorld.getPlayers()) {
@@ -245,13 +291,13 @@ public class BuildMapConfigService {
             if (occupant.getUniqueId().equals(player.getUniqueId())) {
                 continue;
             }
-            player.sendMessage(ChatColor.RED + "Cannot export while " + occupant.getName() + " is in that world.");
+            reportExportFailure(player, limbo, "Cannot export while " + occupant.getName() + " is in that world.");
             return;
         }
 
-        World transitWorld = resolveExportTransitWorld(sourceWorld.getName());
+        World transitWorld = limbo ? Bukkit.getWorld("world") : resolveExportTransitWorld(sourceWorld.getName());
         if (transitWorld == null) {
-            player.sendMessage(ChatColor.RED + "Load another world first so this one can be safely unloaded!");
+            reportExportFailure(player, limbo, "Load another world first so this one can be safely unloaded!");
             return;
         }
 
@@ -259,15 +305,14 @@ public class BuildMapConfigService {
         String sourceWorldName = safeString(sourceWorld.getName());
         String lockKey = gameKey.toLowerCase(Locale.ROOT) + ":" + sourceWorldName.toLowerCase(Locale.ROOT);
         if (worldExportLocks.putIfAbsent(lockKey, playerUuid) != null) {
-            player.sendMessage(ChatColor.RED + "An export is already running for this world!");
+            reportExportFailure(player, limbo, "An export is already running for this world!");
             return;
         }
 
-        Location playerLocation = player.getLocation();
         Location returnLocation;
-        if (playerLocation != null
+        if (limbo || (playerLocation != null
                 && playerLocation.getWorld() != null
-                && sourceWorldName.equalsIgnoreCase(safeString(playerLocation.getWorld().getName()))) {
+                && sourceWorldName.equalsIgnoreCase(safeString(playerLocation.getWorld().getName())))) {
             returnLocation = playerLocation.clone();
         } else {
             returnLocation = sourceWorld.getSpawnLocation().clone();
@@ -275,7 +320,7 @@ public class BuildMapConfigService {
         Path sourcePath = sourceFolder.toPath();
         List<MapExportTarget> exportTargets = resolveMapExportTargets(gameKey, sourceWorldName);
         if (exportTargets.isEmpty()) {
-            player.sendMessage(ChatColor.RED + "No map export destination is configured!");
+            reportExportFailure(player, limbo, "No map export destination is configured!");
             worldExportLocks.remove(lockKey);
             return;
         }
@@ -288,7 +333,7 @@ public class BuildMapConfigService {
 
             sourceWorld.save();
             if (!Bukkit.unloadWorld(sourceWorld, true)) {
-                player.sendMessage(ChatColor.RED + "Failed to unload world \"" + sourceWorldName + "\"!");
+                reportExportFailure(player, limbo, "Failed to unload world \"" + sourceWorldName + "\"!");
                 Player online = Bukkit.getPlayer(playerUuid);
                 if (movedForExport && online != null && online.isOnline()) {
                     online.teleport(returnLocation);
@@ -297,18 +342,24 @@ public class BuildMapConfigService {
                 return;
             }
         } catch (Exception ex) {
-            player.sendMessage(ChatColor.RED + "Failed to prepare world!\n" + safeString(ex.getMessage()));
+            reportExportFailure(player, limbo, "Failed to prepare world!\n" + safeString(ex.getMessage()));
             worldExportLocks.remove(lockKey);
             return;
         }
 
-        String exportSummary = describeExportTargets(exportTargets);
-        if (exportSummary.isEmpty()) {
-            player.sendMessage(ChatColor.YELLOW + "Exporting map...");
-        } else {
-            player.sendMessage(ChatColor.YELLOW + "Exporting map to " + exportSummary + "...");
+        if (!limbo) {
+            String exportSummary = describeExportTargets(exportTargets);
+            if (exportSummary.isEmpty()) {
+                player.sendMessage(ChatColor.YELLOW + "Exporting map...");
+            } else {
+                player.sendMessage(ChatColor.YELLOW + "Exporting map to " + exportSummary + "...");
+            }
         }
 
+        Location publishedSpawn = limboSpawn;
+        Document savedLimboSpawn = setLimboSpawn ? new Document("x", publishedSpawn.getX())
+                .append("y", publishedSpawn.getY()).append("z", publishedSpawn.getZ())
+                .append("yaw", (double) publishedSpawn.getYaw()).append("pitch", (double) publishedSpawn.getPitch()) : null;
         Bukkit.getScheduler().runTaskAsynchronously(corePlugin, () -> {
             StringBuilder exportFailures = new StringBuilder();
             String metadataError = "";
@@ -317,7 +368,15 @@ public class BuildMapConfigService {
             for (int i = 0; i < exportTargets.size(); i++) {
                 MapExportTarget exportTarget = exportTargets.get(i);
                 try {
-                    copyDirectoryReplacing(sourcePath, exportTarget.targetPath);
+                    if (limbo) {
+                        replaceLimboTemplate(sourcePath, exportTarget.targetPath, () -> {
+                            if (setLimboSpawn) {
+                                limboStore.saveLimboSpawn(savedLimboSpawn);
+                            }
+                        });
+                    } else {
+                        copyDirectoryReplacing(sourcePath, exportTarget.targetPath);
+                    }
                     if (exportTarget.displayInPlayerChat) {
                         visibleExportedPaths.add(exportTarget.displayPath);
                     }
@@ -326,10 +385,13 @@ public class BuildMapConfigService {
                     }
                 } catch (Exception ex) {
                     appendExportFailure(exportFailures, exportTarget, ex);
+                    if (limbo) {
+                        corePlugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to publish the Limbo map", ex);
+                    }
                 }
             }
             String exportError = exportFailures.toString();
-            if (primaryExportSucceeded) {
+            if (primaryExportSucceeded && !limbo) {
                 try {
                     if (!loadMapLocations(gameType, sourceWorldName).isEmpty()) {
                         registerExportedMapInConfig(gameKey, sourceWorldName);
@@ -343,11 +405,17 @@ public class BuildMapConfigService {
             final String finalMetadataError = metadataError;
             final List<String> finalExportedPaths = new ArrayList<String>(visibleExportedPaths);
             Bukkit.getScheduler().runTask(corePlugin, () -> {
+                Player online = Bukkit.getPlayer(playerUuid);
                 try {
-                    World reloadedWorld = Bukkit.createWorld(new WorldCreator(sourceWorldName));
-                    Player online = Bukkit.getPlayer(playerUuid);
+                    WorldCreator creator = new WorldCreator(sourceWorldName);
+                    if (limbo) {
+                        creator.environment(World.Environment.THE_END);
+                    }
+                    World reloadedWorld = Bukkit.createWorld(creator);
                     if (reloadedWorld == null) {
-                        if (online != null && online.isOnline()) {
+                        if (limbo) {
+                            corePlugin.getLogger().warning("Failed to reload the Limbo build world.");
+                        } else if (online != null && online.isOnline()) {
                             online.sendMessage(ChatColor.RED + "Export finished, but failed to reload world \"" + sourceWorldName + "\"!");
                         }
                         return;
@@ -355,6 +423,9 @@ public class BuildMapConfigService {
 
                     if (online != null && online.isOnline()) {
                         online.teleport(remapLocationToWorld(returnLocation, reloadedWorld));
+                        if (limbo) {
+                            return;
+                        }
                         if (finalExportError.isEmpty() && finalMetadataError.isEmpty()) {
                             if (finalExportedPaths.isEmpty()) {
                                 online.sendMessage(ChatColor.GREEN + CommonMessages.DONE);
@@ -377,9 +448,44 @@ public class BuildMapConfigService {
                     }
                 } finally {
                     worldExportLocks.remove(lockKey);
+                    if (limbo && online != null && online.isOnline()) {
+                        if (finalExportError.isEmpty()) {
+                            sendDone(online, publishedSpawn, null);
+                        } else {
+                            online.sendMessage(LIMBO_SPAWN_SAVE_FAILED);
+                        }
+                    }
                 }
             });
         });
+    }
+
+    private Location loadLimboSpawn(MapConfigStore store, World world) {
+        Document spawn = store.loadLimboSpawn();
+        if (spawn == null) {
+            return null;
+        }
+        return new Location(world,
+                spawn.get("x", Number.class).doubleValue(), spawn.get("y", Number.class).doubleValue(),
+                spawn.get("z", Number.class).doubleValue(), spawn.get("yaw", Number.class).floatValue(),
+                spawn.get("pitch", Number.class).floatValue());
+    }
+
+    private boolean isValidLimboSpawn(Location spawn) {
+        return Math.abs(spawn.getX()) <= 30_000_000 && spawn.getY() >= 0
+                && spawn.getY() <= spawn.getWorld().getMaxHeight() && Math.abs(spawn.getZ()) <= 30_000_000
+                && Float.isFinite(spawn.getYaw()) && Float.isFinite(spawn.getPitch());
+    }
+
+    private void reportExportFailure(Player player, boolean limbo, String details) {
+        if (limbo) {
+            if (corePlugin != null) {
+                corePlugin.getLogger().warning(details);
+            }
+            player.sendMessage(LIMBO_SPAWN_SAVE_FAILED);
+        } else {
+            player.sendMessage(ChatColor.RED + details);
+        }
     }
 
     public boolean addSpawnFromMenu(Player player, ServerType gameType, String worldDirectory) {
@@ -1659,6 +1765,9 @@ public class BuildMapConfigService {
         if (player == null || gameType == null || gameType == ServerType.UNKNOWN) {
             return false;
         }
+        if (gameType == ServerType.LIMBO) {
+            return clearLimboSpawnFromMenu(player, worldDirectory);
+        }
         String mapWorld = safeString(worldDirectory);
         if (mapWorld.isEmpty() && player.getWorld() != null) {
             mapWorld = safeString(player.getWorld().getName());
@@ -1709,11 +1818,32 @@ public class BuildMapConfigService {
         return true;
     }
 
+    private boolean clearLimboSpawnFromMenu(Player player, String worldDirectory) {
+        String limbo = MongoManager.LIMBO_MAP_KEY;
+        if (!limbo.equals(worldDirectory)) {
+            return false;
+        }
+        MapConfigStore store = mapConfigStore();
+        try {
+            if (store != null && !worldExportLocks.containsKey(limbo + ":" + limbo) && store.clearLimboSpawn()) {
+                player.sendMessage(ChatColor.GREEN + CommonMessages.DONE);
+                return true;
+            }
+        } catch (RuntimeException ex) {
+            corePlugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to delete the Limbo spawn", ex);
+        }
+        player.sendMessage(ChatColor.RED + "Failed to delete the Limbo spawn!");
+        return false;
+    }
+
     public List<MapLocationEntry> loadMapLocations(ServerType gameType, String worldDirectory) {
         ServerType type = gameType == null ? ServerType.UNKNOWN : gameType;
         String mapWorld = safeString(worldDirectory);
         if (type == ServerType.UNKNOWN || mapWorld.isEmpty()) {
             return Collections.emptyList();
+        }
+        if (type == ServerType.LIMBO) {
+            return loadLimboLocations(mapWorld);
         }
         String gameKey = gameKeyForType(type);
         if (gameKey.isEmpty()) {
@@ -1755,8 +1885,32 @@ public class BuildMapConfigService {
         }
     }
 
+    private List<MapLocationEntry> loadLimboLocations(String worldDirectory) {
+        if (!MongoManager.LIMBO_MAP_KEY.equals(worldDirectory)) {
+            return Collections.emptyList();
+        }
+        World world = Bukkit.getWorld(worldDirectory);
+        MapConfigStore store = mapConfigStore();
+        if (world == null || store == null) {
+            return Collections.emptyList();
+        }
+        Location spawn;
+        try {
+            spawn = loadLimboSpawn(store, world);
+        } catch (RuntimeException ex) {
+            corePlugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to load the Limbo spawn", ex);
+            return Collections.emptyList();
+        }
+        if (spawn == null || !isValidLimboSpawn(spawn)) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(new MapLocationEntry(MapLocationType.LIMBO_SPAWN, 0, worldDirectory,
+                spawn.getX(), spawn.getY(), spawn.getZ(), spawn.getYaw(), spawn.getPitch(), "", 0, 0L));
+    }
+
     public boolean deleteMapLocation(ServerType gameType, String worldDirectory, MapLocationEntry entry) {
-        if (gameType == null || gameType == ServerType.UNKNOWN || entry == null) {
+        if (gameType == null || gameType == ServerType.UNKNOWN || gameType == ServerType.LIMBO
+                || entry == null || entry.getType() == MapLocationType.LIMBO_SPAWN) {
             return false;
         }
         String mapWorld = safeString(worldDirectory);
@@ -1863,12 +2017,17 @@ public class BuildMapConfigService {
         if (player == null || entry == null) {
             return;
         }
-        World world = resolveWorldByName(entry.getWorldName());
-        if (world == null) {
-            world = resolveWorldByName(fallbackWorldDirectory);
-        }
-        if (world == null) {
-            world = player.getWorld();
+        World world;
+        if (entry.getType() == MapLocationType.LIMBO_SPAWN) {
+            world = Bukkit.getWorld(MongoManager.LIMBO_MAP_KEY);
+        } else {
+            world = resolveWorldByName(entry.getWorldName());
+            if (world == null) {
+                world = resolveWorldByName(fallbackWorldDirectory);
+            }
+            if (world == null) {
+                world = player.getWorld();
+            }
         }
         if (world == null) {
             return;
@@ -1925,6 +2084,7 @@ public class BuildMapConfigService {
         }
 
         List<String> values = new ArrayList<String>();
+        values.add(ServerType.LIMBO.name());
         for (Map.Entry<String, Integer> entry : grouped.entrySet()) {
             String gameType = entry.getKey();
             int flags = entry.getValue() == null ? 0 : entry.getValue().intValue();
@@ -2031,7 +2191,7 @@ public class BuildMapConfigService {
     }
 
     private boolean isSupportedGameType(ServerType type) {
-        return type != null && type != ServerType.UNKNOWN && !type.isBuild();
+        return type != null && (type.isHub() || type.isGame());
     }
 
     private boolean hasExplicitSuffix(String normalized) {
@@ -4262,6 +4422,14 @@ public class BuildMapConfigService {
 
     private List<MapExportTarget> resolveMapExportTargets(String gameKey, String worldDirectory) {
         List<MapExportTarget> targets = new ArrayList<MapExportTarget>();
+        if (MongoManager.LIMBO_MAP_KEY.equals(gameKey)) {
+            String root = safeString(System.getenv("MAP_ROOT"));
+            if (!root.isEmpty()) {
+                Path path = Paths.get(root, gameKey);
+                targets.add(new MapExportTarget(path, path.toString(), false));
+            }
+            return targets;
+        }
         addMapExportTarget(targets, resolveMapRootPath(), gameKey, worldDirectory, false);
         addMapExportTarget(targets, resolveDevelopmentMapRootPath(), gameKey, worldDirectory, true);
         return targets;
@@ -4402,6 +4570,60 @@ public class BuildMapConfigService {
             }
         });
         normalizeExportPermissionsRecursively(target);
+    }
+
+    private void replaceLimboTemplate(Path source, Path target, Runnable saveSpawn) throws IOException {
+        Path levelData = source.resolve("level.dat");
+        Path regions = source.resolve(LIMBO_REGION_DIRECTORY);
+        if (!Files.isRegularFile(levelData) || !Files.isDirectory(regions)) {
+            throw new IOException("Limbo requires level.dat and DIM1/region/ in " + source);
+        }
+
+        Path parent = Files.createDirectories(target.getParent());
+        Path staging = Files.createTempDirectory(parent, ".limbo-export-");
+        Path replacement = staging.resolve("world");
+        Path previous = staging.resolve("previous");
+        boolean retainBackup = false;
+        try {
+            Path publishedRegions = replacement.resolve(LIMBO_REGION_DIRECTORY);
+            copyDirectoryReplacing(regions, publishedRegions);
+            Path publishedLevelData = Files.copy(levelData, replacement.resolve("level.dat"));
+            applyExportPermissions(replacement, true);
+            applyExportPermissions(publishedRegions.getParent(), true);
+            applyExportPermissions(publishedLevelData, false);
+            boolean hadTemplate = Files.exists(target, LinkOption.NOFOLLOW_LINKS);
+            if (hadTemplate) {
+                Files.move(target, previous, StandardCopyOption.ATOMIC_MOVE);
+            }
+            try {
+                Files.move(replacement, target, StandardCopyOption.ATOMIC_MOVE);
+                saveSpawn.run();
+            } catch (IOException | RuntimeException error) {
+                try {
+                    if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.move(target, replacement, StandardCopyOption.ATOMIC_MOVE);
+                    }
+                    if (hadTemplate) {
+                        Files.move(previous, target, StandardCopyOption.ATOMIC_MOVE);
+                    }
+                } catch (IOException restoreError) {
+                    retainBackup = true;
+                    error.addSuppressed(restoreError);
+                    corePlugin.getLogger().log(java.util.logging.Level.SEVERE,
+                            "Failed to restore Limbo world from " + staging, restoreError);
+                }
+                throw error;
+            }
+        } finally {
+            if (!retainBackup) {
+                try {
+                    deleteDirectoryRecursively(staging);
+                } catch (IOException cleanupError) {
+                    corePlugin.getLogger().log(java.util.logging.Level.WARNING,
+                            "Failed to clean up Limbo export " + staging, cleanupError);
+                }
+            }
+        }
     }
 
     private void applyExportPermissions(Path path, boolean directory) {
@@ -4685,6 +4907,8 @@ public class BuildMapConfigService {
                     return "Mystery Potion";
                 case HUB_SPAWN:
                     return "Hub Spawn";
+                case LIMBO_SPAWN:
+                    return "Limbo Spawn";
                 case WAITING_SPAWN:
                     return "Waiting Spawn";
                 case HUB_NPC:
@@ -4763,6 +4987,7 @@ public class BuildMapConfigService {
         MYSTERY_POTION,
         WAITING_SPAWN,
         HUB_SPAWN,
+        LIMBO_SPAWN,
         HUB_NPC,
         PROFILE_NPC,
         HUB_IMAGE_DISPLAY,

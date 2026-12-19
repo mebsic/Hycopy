@@ -323,7 +323,6 @@ public class ProfileService {
             if (profile == null) {
                 continue;
             }
-            profile.setName(update.meta.getName());
             profile.setRank(update.meta.getRank());
             profile.setPlusColor(update.meta.getPlusColor());
             profile.setMvpPlusPlusPrefixColor(update.meta.getMvpPlusPlusPrefixColor());

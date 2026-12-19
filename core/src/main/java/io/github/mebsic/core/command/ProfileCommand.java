@@ -1,0 +1,98 @@
+package io.github.mebsic.core.command;
+
+import io.github.mebsic.core.CorePlugin;
+import io.github.mebsic.core.menu.ProfileMenu;
+import io.github.mebsic.core.model.Profile;
+import io.github.mebsic.core.store.ProfileStore;
+import io.github.mebsic.core.util.CommonMessages;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
+
+public class ProfileCommand implements CommandExecutor {
+    private static final String PROFILE_UNAVAILABLE = ChatColor.RED + "This player's profile is unavailable!";
+
+    private final CorePlugin plugin;
+    private final Map<UUID, Object> pendingLookups = new HashMap<>();
+
+    public ProfileCommand(CorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(ChatColor.RED + CommonMessages.ONLY_PLAYERS_COMMAND);
+            return true;
+        }
+        if (plugin.getServerType() == null || !plugin.getServerType().isHub()) {
+            sender.sendMessage(ChatColor.RED + CommonMessages.LOBBY_ONLY_COMMAND);
+            return true;
+        }
+        Player viewer = (Player) sender;
+        UUID viewerId = viewer.getUniqueId();
+        pendingLookups.remove(viewerId);
+        if (args.length > 1) {
+            sender.sendMessage(ChatColor.RED + "Invalid usage! Correct usage:");
+            sender.sendMessage(ChatColor.RED + "/" + label + " [player]");
+            return true;
+        }
+        if (args.length == 0 || viewer.getName().equalsIgnoreCase(args[0])) {
+            Profile ownProfile = plugin.getProfile(viewerId);
+            if (ownProfile == null) {
+                viewer.sendMessage(ChatColor.RED + CommonMessages.PROFILE_LOADING);
+            } else {
+                new ProfileMenu(plugin, viewer, ownProfile).open(viewer);
+            }
+            return true;
+        }
+        String targetName = args[0];
+        Player target = Bukkit.getPlayerExact(targetName);
+        if (target != null) {
+            showProfile(viewer, plugin.getProfile(target.getUniqueId()));
+            return true;
+        }
+        ProfileStore store = plugin.getProfileStore();
+        if (store == null || !targetName.matches("[A-Za-z0-9_]{1,16}")) {
+            viewer.sendMessage(PROFILE_UNAVAILABLE);
+            return true;
+        }
+        Object lookup = new Object();
+        pendingLookups.put(viewerId, lookup);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            Profile profile = loadProfile(store, targetName);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!pendingLookups.remove(viewerId, lookup) || !viewer.isOnline()) {
+                    return;
+                }
+                showProfile(viewer, profile);
+            });
+        });
+        return true;
+    }
+
+    private void showProfile(Player viewer, Profile profile) {
+        if (profile == null) {
+            viewer.sendMessage(PROFILE_UNAVAILABLE);
+        } else {
+            new ProfileMenu(plugin, viewer, profile).open(viewer);
+        }
+    }
+
+    private Profile loadProfile(ProfileStore store, String name) {
+        try {
+            return store.loadByName(name);
+        } catch (RuntimeException error) {
+            plugin.getLogger().log(Level.WARNING, "Could not load profile for " + name, error);
+            return null;
+        }
+    }
+}
