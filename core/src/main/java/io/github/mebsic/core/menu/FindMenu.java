@@ -285,7 +285,7 @@ public class FindMenu extends Menu {
         }
         onNextTick(viewer, () -> {
             viewer.closeInventory();
-            sendConnect(viewer, target.uuid);
+            sendConnect(viewer, target.uuid, click.isRightClick());
         });
     }
 
@@ -309,7 +309,12 @@ public class FindMenu extends Menu {
         lore.add("");
         lore.add(ChatColor.GRAY + "Server: " + ChatColor.GREEN + safeString(target.serverId));
         lore.add("");
-        lore.add(currentServer ? ChatColor.RED + "Already connected!" : ChatColor.YELLOW + "Click to connect!");
+        if (currentServer) {
+            lore.add(ChatColor.RED + "Already connected!");
+        } else {
+            lore.add(ChatColor.YELLOW + "Click to connect!");
+            lore.add(ChatColor.DARK_GRAY + "Right-click to send here");
+        }
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -332,13 +337,14 @@ public class FindMenu extends Menu {
         return prefix + RankFormatUtil.baseColor(rank, target.mvpPlusPlusPrefixColor) + target.name;
     }
 
-    private void sendConnect(Player player, UUID targetId) {
+    private void sendConnect(Player player, UUID targetId, boolean sendHere) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeUTF(targetId.toString());
-            player.sendPluginMessage(plugin, NetworkConstants.FIND_TRANSFER_CHANNEL, bytes.toByteArray());
+            String channel = sendHere ? NetworkConstants.FIND_SEND_HERE_CHANNEL : NetworkConstants.FIND_TRANSFER_CHANNEL;
+            player.sendPluginMessage(plugin, channel, bytes.toByteArray());
         } catch (Exception ex) {
-            player.sendMessage(ChatColor.RED + "Failed to connect right now!");
+            player.sendMessage(ChatColor.RED + (sendHere ? "Could not send that player here!" : "Failed to connect right now!"));
             plugin.getLogger().warning("Failed to send find menu connect request!\n" + ex.getMessage());
         }
     }

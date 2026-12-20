@@ -25,10 +25,12 @@ import io.github.mebsic.core.util.CommonMessages;
 import io.github.mebsic.core.util.NetworkConstants;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,29 +43,29 @@ public final class LimboService implements SimpleCommand {
     private static final Component UNAVAILABLE = Component.text("Limbo is currently unavailable!", NamedTextColor.RED);
     private static final Component CHAT_UNAVAILABLE =
             Component.text("That player can't receive chat right now!", NamedTextColor.RED);
-    private static final Component CHAT_PADDING = Component.text(" \n".repeat(10));
-    private static final Component ARRIVAL = CHAT_PADDING
-            .append(Component.text("You were spawned in Limbo.", NamedTextColor.RED))
+    private static final Component ARRIVAL = Component.text("You were spawned in Limbo.", NamedTextColor.RED)
             .append(Component.newline())
             .append(Component.text("/limbo for more information.", NamedTextColor.AQUA));
-    private static final Component AFK_ARRIVAL = CHAT_PADDING
-            .append(Component.text("You are AFK. Move around to return from AFK.", NamedTextColor.RED));
+    private static final Component AFK_ARRIVAL =
+            Component.text("You are AFK. Move around to return from AFK.", NamedTextColor.RED);
     private static final Title AFK_TITLE = Title.title(
             Component.text("You are AFK", NamedTextColor.RED),
             Component.text("Move around to return to the lobby.", NamedTextColor.YELLOW),
             Title.Times.times(Duration.ZERO, Duration.ofSeconds(20), Duration.ZERO));
-    private static final Component HELP = CHAT_PADDING
-            .append(Component.text("You're in Limbo.", NamedTextColor.RED))
+    private static final Component HELP = Component.text(" \n".repeat(10))
+            .append(Component.text("The lobby you attempted to join was full or offline.", NamedTextColor.RED))
             .append(Component.newline())
-            .append(Component.text("You can come here with /limbo or by going idle in a lobby.", NamedTextColor.YELLOW))
+            .append(Component.text("Because of this, you were routed to Limbo, a subset of your own imagination.",
+                    NamedTextColor.YELLOW))
             .append(Component.newline())
-            .append(Component.text("This room is yours for as long as you want to stay.", NamedTextColor.LIGHT_PURPLE))
+            .append(Component.text("This place doesn't exist anywhere, and you can stay here as long as you'd like.",
+                    NamedTextColor.LIGHT_PURPLE))
             .append(Component.newline())
-            .append(Component.text("To return to the lobby, use ", NamedTextColor.GOLD))
+            .append(Component.text("To return to \"reality\", use ", NamedTextColor.GOLD))
             .append(Component.text("/lobby", NamedTextColor.AQUA))
             .append(Component.text(".", NamedTextColor.GOLD))
             .append(Component.newline())
-            .append(Component.text("Player chat is disabled here.", NamedTextColor.DARK_RED));
+            .append(Component.text("Watch out, though, as there are things that live in Limbo.", NamedTextColor.DARK_RED));
     private static final Gson GSON = new Gson();
 
     private final ProxyServer proxy;
@@ -120,10 +122,7 @@ public final class LimboService implements SimpleCommand {
         ServerConnection connection = player.getCurrentServer().orElse(null);
         if (connection != null && isLimbo(connection)) {
             sessions.remove(playerId);
-            TabList tabList = player.getTabList();
-            tabList.clearAll();
-            tabList.addEntry(TabListEntry.builder().tabList(tabList).profile(player.getGameProfile())
-                    .gameMode(0).listed(true).build());
+            showTabList(player);
             LimboVisit pending = visits.get(playerId);
             if (pending == null) {
                 return;
@@ -153,6 +152,21 @@ public final class LimboService implements SimpleCommand {
         } else {
             sessions.remove(playerId);
         }
+    }
+
+    private void showTabList(Player player) {
+        TabList tabList = player.getTabList();
+        tabList.clearAll();
+        tabList.addEntry(TabListEntry.builder().tabList(tabList).profile(player.getGameProfile())
+                .gameMode(0).listed(true).build());
+
+        Component header = Component.text("You are playing on ", NamedTextColor.AQUA)
+                .append(Component.text(NetworkConstants.displayJoinHost().toUpperCase(Locale.ROOT),
+                        NamedTextColor.YELLOW, TextDecoration.BOLD));
+        Component footer = Component.text("Ranks, Boosters & MORE! ", NamedTextColor.GREEN)
+                .append(Component.text("STORE." + NetworkConstants.domain().toUpperCase(Locale.ROOT),
+                        NamedTextColor.RED, TextDecoration.BOLD));
+        player.sendPlayerListHeaderAndFooter(header, footer);
     }
 
     @Subscribe

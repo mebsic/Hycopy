@@ -95,9 +95,7 @@ public class BuildEditLocationsMenu extends Menu {
             }
             lore.add("");
             lore.add(ChatColor.YELLOW + "Click to teleport!");
-            if (entry.getType() != BuildMapConfigService.MapLocationType.LIMBO_SPAWN) {
-                lore.add(ChatColor.DARK_GRAY + "Right-click to delete");
-            }
+            lore.add(ChatColor.DARK_GRAY + "Right-click to delete");
             set(inventory, LOCATION_SLOTS[i], buildLocationItem(entry, lore));
         }
         // Re-apply footer controls so they always stay visible in submenus.
@@ -143,7 +141,7 @@ public class BuildEditLocationsMenu extends Menu {
             return;
         }
         BuildMapConfigService.MapLocationEntry entry = view.entries.get(absoluteIndex);
-        if (click.isRightClick() && entry.getType() != BuildMapConfigService.MapLocationType.LIMBO_SPAWN) {
+        if (click.isRightClick()) {
             boolean removed = mapConfigService != null
                     && mapConfigService.deleteMapLocationFromMenu(player, gameType, worldDirectory, entry);
             if (!removed) {

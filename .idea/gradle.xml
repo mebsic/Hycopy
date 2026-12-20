@@ -11,8 +11,8 @@
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/build" />
             <option value="$PROJECT_DIR$/core" />
+            <option value="$PROJECT_DIR$/docker/production/images/limbo" />
             <option value="$PROJECT_DIR$/injector" />
-            <option value="$PROJECT_DIR$/limbo" />
             <option value="$PROJECT_DIR$/murdermystery" />
             <option value="$PROJECT_DIR$/proxy" />
           </set>

@@ -16,6 +16,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bson.Document;
 
+import java.util.List;
+import java.util.Locale;
+
 public class VersionCommand implements SimpleCommand {
     private final ProxyServer proxy;
     private final RankResolver ranks;
@@ -66,6 +69,20 @@ public class VersionCommand implements SimpleCommand {
         }
         sender.sendMessage(Component.text(target + (online == null ? " last joined on " : " is playing on ")
                 + "Minecraft " + version.getVersionIntroducedIn(), NamedTextColor.GREEN));
+    }
+
+    @Override
+    public List<String> suggest(Invocation invocation) {
+        String[] args = invocation.arguments();
+        if (args.length > 1 || !(invocation.source() instanceof Player sender) || !ranks.isStaff(sender.getUniqueId())) {
+            return List.of();
+        }
+        String prefix = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        return proxy.getAllPlayers().stream()
+                .map(Player::getUsername)
+                .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
     }
 
     private Document findProfile(String name) {

@@ -76,8 +76,10 @@ test('old documentation URLs redirect to direct routes and preserve query string
   }
 });
 
-test('Murder Mystery guides use nested routes while Templates stays at the root', async () => {
-  for (const path of ['/murdermystery/creating-maps', '/murdermystery/edit-menu', '/map-templates']) {
+test('Murder Mystery guides use nested routes while Limbo and Templates stay at the root', async () => {
+  const { pages } = await loadDocumentation();
+  assert.equal(pages.find(page => page.slug === 'limbo')?.group, 'Maps');
+  for (const path of ['/murdermystery/creating-maps', '/murdermystery/edit-menu', '/limbo', '/map-templates']) {
     const response = await fetch(base + path, { redirect: 'manual' });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('location'), null);
@@ -131,10 +133,11 @@ test('unknown routes and private files are not exposed; HEAD and unsupported met
 
 test('search contains guide text; assets, health, canonical URLs and sitemap are served', async () => {
   const index = await (await fetch(base + '/search.json')).json();
-  assert.equal(index.length, 11);
+  assert.equal(index.length, 12);
   assert.equal(index[0].url, '/');
   assert.ok(index.every(page => !page.url.startsWith('/docs')));
   assert.match(index.find(page => page.url === '/murdermystery/edit-menu').text, /Player Spawn/);
+  assert.match(index.find(page => page.url === '/limbo').text, /\/mv import limbo THE_END/);
   const asset = await fetch(base + '/assets/styles.css');
   assert.equal(asset.status, 200);
   assert.match(asset.headers.get('content-type'), /text\/css/);

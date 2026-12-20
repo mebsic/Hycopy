@@ -129,12 +129,12 @@ public final class LimboServer {
             String name = Packets.readString(start, 16);
             UUID uuid = forwardedUuid(host);
             if (version != PROTOCOL || uuid == null || !name.matches("[A-Za-z0-9_]{1,16}")) {
-                send(0, packet -> Packets.writeString(packet, "{\"text\":\"Connect to Limbo through Velocity.\"}"));
+                send(0, packet -> Packets.writeString(packet, "{\"text\":\"Disconnected\",\"color\":\"red\"}"));
                 return;
             }
             if (players.incrementAndGet() > MAX_PLAYERS) {
                 players.decrementAndGet();
-                send(0, packet -> Packets.writeString(packet, "{\"text\":\"Limbo is full!\"}"));
+                send(0, packet -> Packets.writeString(packet, "{\"text\":\"Limbo is full!\",\"color\":\"red\"}"));
                 return;
             }
             try {

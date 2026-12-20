@@ -5,6 +5,7 @@ public final class NetworkConstants {
     public static final String PROTOCOL_VERSION_CHANNEL = "hycopy:protocol";
     public static final String LAST_PROTOCOL_VERSION_KEY = "lastProtocolVersion";
     public static final String FIND_TRANSFER_CHANNEL = "hycopy:find";
+    public static final String FIND_SEND_HERE_CHANNEL = "hycopy:findhere";
     public static final String LOBBY_ACTIVITY_CHANNEL = "hycopy:activity";
     public static final String PUNISHMENT_CHANNEL = "punishment_action";
     public static final String PROFILE_STATUS_UPDATE_CHANNEL = "profile_status_update";

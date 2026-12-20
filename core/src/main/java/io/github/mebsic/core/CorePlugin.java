@@ -204,6 +204,7 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getServer().getMessenger().registerOutgoingPluginChannel(this, PLAY_AGAIN_INTENT_CHANNEL);
         getServer().getMessenger().registerOutgoingPluginChannel(this, NetworkConstants.FIND_TRANSFER_CHANNEL);
+        getServer().getMessenger().registerOutgoingPluginChannel(this, NetworkConstants.FIND_SEND_HERE_CHANNEL);
         getServer().getMessenger().registerIncomingPluginChannel(this, NetworkConstants.PROTOCOL_VERSION_CHANNEL, this);
         applyWorldDefaults();
         getServer().getServicesManager().register(CoreApi.class, this, this, ServicePriority.Normal);
@@ -274,7 +275,9 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
             getCommand("networklevel").setExecutor(new NetworkLevelCommand(this));
         }
         if (getCommand("profile") != null) {
-            getCommand("profile").setExecutor(new ProfileCommand(this));
+            ProfileCommand profileCommand = new ProfileCommand(this);
+            getCommand("profile").setExecutor(profileCommand);
+            getCommand("profile").setTabCompleter(profileCommand);
         }
         if (getCommand("gold") != null) {
             getCommand("gold").setExecutor(new GoldCommand(this));

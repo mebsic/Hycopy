@@ -3,21 +3,26 @@ package io.github.mebsic.core.command;
 import io.github.mebsic.core.CorePlugin;
 import io.github.mebsic.core.menu.ProfileMenu;
 import io.github.mebsic.core.model.Profile;
+import io.github.mebsic.core.model.ProfileStatus;
 import io.github.mebsic.core.store.ProfileStore;
 import io.github.mebsic.core.util.CommonMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 
-public class ProfileCommand implements CommandExecutor {
+public class ProfileCommand implements TabExecutor {
     private static final String PROFILE_UNAVAILABLE = ChatColor.RED + "This player's profile is unavailable!";
 
     private final CorePlugin plugin;
@@ -33,7 +38,7 @@ public class ProfileCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.RED + CommonMessages.ONLY_PLAYERS_COMMAND);
             return true;
         }
-        if (plugin.getServerType() == null || !plugin.getServerType().isHub()) {
+        if (!isLobby()) {
             sender.sendMessage(ChatColor.RED + CommonMessages.LOBBY_ONLY_COMMAND);
             return true;
         }
@@ -77,6 +82,33 @@ public class ProfileCommand implements CommandExecutor {
             });
         });
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!(sender instanceof Player) || !isLobby() || args.length > 1) {
+            return Collections.emptyList();
+        }
+        Player viewer = (Player) sender;
+        String prefix = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        List<String> suggestions = new ArrayList<>();
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            String name = target.getName();
+            if (!name.toLowerCase(Locale.ROOT).startsWith(prefix) || !viewer.canSee(target)) {
+                continue;
+            }
+            Profile profile = plugin.getProfile(target.getUniqueId());
+            if (target.equals(viewer) || profile == null
+                    || (!profile.isVanished() && profile.getStatus() != ProfileStatus.APPEAR_OFFLINE)) {
+                suggestions.add(name);
+            }
+        }
+        suggestions.sort(String.CASE_INSENSITIVE_ORDER);
+        return suggestions;
+    }
+
+    private boolean isLobby() {
+        return plugin.getServerType() != null && plugin.getServerType().isHub();
     }
 
     private void showProfile(Player viewer, Profile profile) {

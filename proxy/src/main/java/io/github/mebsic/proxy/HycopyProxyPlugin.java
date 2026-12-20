@@ -145,6 +145,8 @@ public class HycopyProxyPlugin {
             MinecraftChannelIdentifier.from(NetworkConstants.PROTOCOL_VERSION_CHANNEL);
     private static final MinecraftChannelIdentifier FIND_TRANSFER_CHANNEL =
             MinecraftChannelIdentifier.from(NetworkConstants.FIND_TRANSFER_CHANNEL);
+    private static final MinecraftChannelIdentifier FIND_SEND_HERE_CHANNEL =
+            MinecraftChannelIdentifier.from(NetworkConstants.FIND_SEND_HERE_CHANNEL);
     private static final Pattern LEGACY_CODE = Pattern.compile("(?i)§[0-9A-FK-OR]");
     private final ProxyServer proxy;
     private final Logger logger;
@@ -367,6 +369,7 @@ public class HycopyProxyPlugin {
             proxy.getChannelRegistrar().register(PLAY_AGAIN_INTENT_CHANNEL);
             proxy.getChannelRegistrar().register(PROTOCOL_VERSION_CHANNEL);
             proxy.getChannelRegistrar().register(FIND_TRANSFER_CHANNEL);
+            proxy.getChannelRegistrar().register(FIND_SEND_HERE_CHANNEL);
             int refresh = config == null ? 1 : Math.max(1, config.getRegistryRefreshSeconds());
             proxy.getScheduler().buildTask(this, () -> {
                 if (registryService != null) {
@@ -485,13 +488,14 @@ public class HycopyProxyPlugin {
         if (event == null) {
             return;
         }
-        if (FIND_TRANSFER_CHANNEL.equals(event.getIdentifier())) {
+        boolean sendHere = FIND_SEND_HERE_CHANNEL.equals(event.getIdentifier());
+        if (sendHere || FIND_TRANSFER_CHANNEL.equals(event.getIdentifier())) {
             event.setResult(PluginMessageEvent.ForwardResult.handled());
             if (event.getSource() instanceof ServerConnection) {
                 ServerConnection source = (ServerConnection) event.getSource();
                 Player player = source.getPlayer();
                 if (player.getCurrentServer().filter(connection -> connection == source).isPresent()) {
-                    startFindTransfer(player, readPluginMessagePlayerId(event.getData()));
+                    startFindTransfer(source, readPluginMessagePlayerId(event.getData()), sendHere);
                 }
             }
             return;
@@ -507,7 +511,8 @@ public class HycopyProxyPlugin {
         }
     }
 
-    private void startFindTransfer(Player player, UUID targetId) {
+    private void startFindTransfer(ServerConnection source, UUID targetId, boolean sendHere) {
+        Player player = source.getPlayer();
         UUID playerId = player.getUniqueId();
         RankResolver ranks = rankResolver;
         if (targetId == null) {
@@ -520,6 +525,10 @@ public class HycopyProxyPlugin {
         ServerConnection targetConnection = proxy.getPlayer(targetId).flatMap(Player::getCurrentServer).orElse(null);
         if (targetConnection == null) {
             player.sendMessage(Component.text("That player is no longer online!", NamedTextColor.RED));
+            return;
+        }
+        if (sendHere) {
+            sendFindPlayerHere(player, targetConnection, source.getServer());
             return;
         }
         RegisteredServer destination = targetConnection.getServer();
@@ -540,6 +549,21 @@ public class HycopyProxyPlugin {
             } else if (!result.isSuccessful() && result.getStatus() != ConnectionRequestBuilder.Status.CONNECTION_CANCELLED) {
                 player.sendMessage(result.getReasonComponent()
                         .orElse(Component.text("Failed to connect right now!", NamedTextColor.RED)));
+            }
+        });
+    }
+
+    private void sendFindPlayerHere(Player staff, ServerConnection target, RegisteredServer destination) {
+        if (target.getServer() == destination) {
+            staff.sendMessage(Component.text("That player is already on this server!", NamedTextColor.RED));
+            return;
+        }
+        Player player = target.getPlayer();
+        player.createConnectionRequest(destination).connect().whenComplete((result, error) -> {
+            if (error == null && result.isSuccessful() && destination.equals(result.getAttemptedConnection())) {
+                staff.sendMessage(Component.text(CommonMessages.DONE, NamedTextColor.GREEN));
+            } else {
+                staff.sendMessage(Component.text("Could not send that player here!", NamedTextColor.RED));
             }
         });
     }
@@ -911,6 +935,7 @@ public class HycopyProxyPlugin {
         proxy.getChannelRegistrar().unregister(PLAY_AGAIN_INTENT_CHANNEL);
         proxy.getChannelRegistrar().unregister(PROTOCOL_VERSION_CHANNEL);
         proxy.getChannelRegistrar().unregister(FIND_TRANSFER_CHANNEL);
+        proxy.getChannelRegistrar().unregister(FIND_SEND_HERE_CHANNEL);
         if (limboService != null) {
             limboService.stop();
         }

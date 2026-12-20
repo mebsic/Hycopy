@@ -1745,6 +1745,9 @@ public class BuildMapConfigService {
         if (player == null || entry == null) {
             return false;
         }
+        if (gameType == ServerType.LIMBO) {
+            return deleteLimboSpawnFromMenu(player, worldDirectory, entry);
+        }
         List<MapLocationEntry> parkourMarkers = collectParkourMarkersForDeletion(gameType, worldDirectory, entry);
         boolean removed = deleteMapLocation(gameType, worldDirectory, entry);
         if (!removed) {
@@ -1762,11 +1765,8 @@ public class BuildMapConfigService {
     }
 
     public boolean clearMapLocationsFromMenu(Player player, ServerType gameType, String worldDirectory) {
-        if (player == null || gameType == null || gameType == ServerType.UNKNOWN) {
+        if (player == null || gameType == null || gameType == ServerType.UNKNOWN || gameType == ServerType.LIMBO) {
             return false;
-        }
-        if (gameType == ServerType.LIMBO) {
-            return clearLimboSpawnFromMenu(player, worldDirectory);
         }
         String mapWorld = safeString(worldDirectory);
         if (mapWorld.isEmpty() && player.getWorld() != null) {
@@ -1818,22 +1818,26 @@ public class BuildMapConfigService {
         return true;
     }
 
-    private boolean clearLimboSpawnFromMenu(Player player, String worldDirectory) {
+    private boolean deleteLimboSpawnFromMenu(Player player, String worldDirectory, MapLocationEntry entry) {
         String limbo = MongoManager.LIMBO_MAP_KEY;
-        if (!limbo.equals(worldDirectory)) {
+        if (entry.getType() != MapLocationType.LIMBO_SPAWN || !limbo.equals(worldDirectory)
+                || !limbo.equals(entry.getWorldName()) || worldExportLocks.containsKey(limbo + ":" + limbo)) {
             return false;
         }
         MapConfigStore store = mapConfigStore();
         try {
-            if (store != null && !worldExportLocks.containsKey(limbo + ":" + limbo) && store.clearLimboSpawn()) {
-                player.sendMessage(ChatColor.GREEN + CommonMessages.DONE);
-                return true;
+            if (store == null || !store.clearLimboSpawn()) {
+                return false;
             }
         } catch (RuntimeException ex) {
             corePlugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to delete the Limbo spawn", ex);
+            return false;
         }
-        player.sendMessage(ChatColor.RED + "Failed to delete the Limbo spawn!");
-        return false;
+
+        Location location = new Location(Bukkit.getWorld(limbo), entry.getX(), entry.getY(), entry.getZ(),
+                entry.getYaw(), entry.getPitch());
+        sendDeleted(player, location, null);
+        return true;
     }
 
     public List<MapLocationEntry> loadMapLocations(ServerType gameType, String worldDirectory) {

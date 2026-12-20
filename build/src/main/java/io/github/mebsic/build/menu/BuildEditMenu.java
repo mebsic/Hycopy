@@ -67,15 +67,16 @@ public class BuildEditMenu extends Menu {
         set(inventory, exportSlot(), exportWorldItem());
         boolean hasLocations = hasLocations();
         set(inventory, locationsSlot(), hasLocations ? locationsItem() : noLocationsItem());
-        if (hasLocations) {
-            set(inventory, deleteSlot(), deleteMapItem());
-        }
         if (gameType == ServerType.LIMBO) {
             set(inventory, primaryActionSlot(), item(Material.NETHER_STAR, ChatColor.GREEN + "Limbo Spawn",
-                    ChatColor.GRAY + "This will set the Limbo spawn.", "", ChatColor.YELLOW + "Click to set!"));
+                    ChatColor.GRAY + "This will set the Limbo spawn.", "",
+                    ChatColor.YELLOW + (hasLocations ? "Click to reset!" : "Click to set!")));
             return;
         }
 
+        if (hasLocations) {
+            set(inventory, deleteSlot(), deleteMapItem());
+        }
         set(inventory, primaryActionSlot(), primaryActionItem(player));
         set(inventory, secondaryActionSlot(), secondaryActionItem());
 
@@ -119,6 +120,13 @@ public class BuildEditMenu extends Menu {
             player.closeInventory();
             return;
         }
+        if (gameType == ServerType.LIMBO) {
+            if (slot == primaryActionSlot() && mapConfigService != null) {
+                mapConfigService.setLimboSpawnFromMenu(player, worldDirectory);
+                player.closeInventory();
+            }
+            return;
+        }
         if (slot == deleteSlot()) {
             if (!hasLocations()) {
                 return;
@@ -127,13 +135,6 @@ public class BuildEditMenu extends Menu {
                 mapConfigService.clearMapLocationsFromMenu(player, gameType, worldDirectory);
             }
             player.closeInventory();
-            return;
-        }
-        if (gameType == ServerType.LIMBO) {
-            if (slot == primaryActionSlot() && mapConfigService != null) {
-                mapConfigService.setLimboSpawnFromMenu(player, worldDirectory);
-                player.closeInventory();
-            }
             return;
         }
         if (slot == primaryActionSlot()) {

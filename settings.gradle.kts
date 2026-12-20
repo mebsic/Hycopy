@@ -4,6 +4,7 @@ plugins {
 
 rootProject.name = "Hycopy"
 include("core", "murdermystery", "proxy", "build", "limbo")
+project(":limbo").projectDir = file("docker/production/images/limbo")
 
 if (file("injector/build.gradle.kts").isFile) {
     include("injector")

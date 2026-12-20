@@ -310,7 +310,7 @@ services:
 
   limbo:
     image: hycopy-limbo
-    build: ./limbo
+    build: ./docker/production/images/limbo
     depends_on:
       control-panel:
         condition: service_healthy
