@@ -20,13 +20,14 @@ public final class LimboServer {
     private static final int PROTOCOL = 47;
     private static final int PLAYER_ENTITY_ID = 1;
     private static final int SURVIVAL_GAME_MODE = 0;
-    private static final int END_DIMENSION = 1;
     private static final long FROZEN_MIDNIGHT = -18_000L;
     private static final int SKIN_PARTS_METADATA_INDEX = 10;
     private static final int METADATA_TERMINATOR = 0x7f;
     private static final int PORT = 25565;
     private static final int VIEW_DISTANCE = 3;
-    private static final int MAX_PLAYERS = 100;
+    private static final int MIN_PLAYER_CAPACITY = 100;
+    private static final int FIRST_CAPACITY_INCREASE = 90;
+    private static final int PLAYER_CAPACITY_STEP = 5;
     private static final int TIMEOUT_MILLIS = 30_000;
     private static final String ACTIVITY_CHANNEL = "hycopy:activity";
     private static final double SPAWN_POSITION_TOLERANCE = 0.03125;
@@ -43,11 +44,19 @@ public final class LimboServer {
 
     public static void main(String[] args) throws IOException {
         if (args.length != 6) {
-            throw new IllegalArgumentException("Expected a Minecraft 1.8 End world directory and a saved spawn");
+            throw new IllegalArgumentException("Expected a Minecraft 1.8 world directory and a saved spawn");
         }
         AnvilWorld.Spawn spawn = new AnvilWorld.Spawn(Double.parseDouble(args[1]), Double.parseDouble(args[2]),
                 Double.parseDouble(args[3]), Float.parseFloat(args[4]), Float.parseFloat(args[5]));
         new LimboServer(new AnvilWorld(Path.of(args[0]), spawn)).listen();
+    }
+
+    private static int playerCapacity(int online) {
+        if (online < FIRST_CAPACITY_INCREASE) {
+            return MIN_PLAYER_CAPACITY;
+        }
+        int steps = (online - FIRST_CAPACITY_INCREASE) / PLAYER_CAPACITY_STEP + 1;
+        return MIN_PLAYER_CAPACITY + steps * PLAYER_CAPACITY_STEP;
     }
 
     private void listen() throws IOException {
@@ -111,9 +120,10 @@ public final class LimboServer {
             if (Packets.readVarInt(Packets.read(in)) != 0) {
                 return;
             }
+            int online = players.get();
             send(0, packet -> Packets.writeString(packet, """
                     {"version":{"name":"1.8.9","protocol":%d},"players":{"max":%d,"online":%d},"description":{"text":"Limbo"}}
-                    """.formatted(PROTOCOL, MAX_PLAYERS, players.get()).strip()));
+                    """.formatted(PROTOCOL, playerCapacity(online), online).strip()));
             DataInputStream ping = Packets.read(in);
             if (Packets.readVarInt(ping) == 1) {
                 long payload = ping.readLong();
@@ -132,11 +142,7 @@ public final class LimboServer {
                 send(0, packet -> Packets.writeString(packet, "{\"text\":\"Disconnected\",\"color\":\"red\"}"));
                 return;
             }
-            if (players.incrementAndGet() > MAX_PLAYERS) {
-                players.decrementAndGet();
-                send(0, packet -> Packets.writeString(packet, "{\"text\":\"Limbo is full!\",\"color\":\"red\"}"));
-                return;
-            }
+            players.incrementAndGet();
             try {
                 send(2, packet -> {
                     Packets.writeString(packet, uuid.toString());
@@ -153,9 +159,9 @@ public final class LimboServer {
             send(0x01, packet -> {
                 packet.writeInt(PLAYER_ENTITY_ID);
                 packet.writeByte(SURVIVAL_GAME_MODE);
-                packet.writeByte(END_DIMENSION);
+                packet.writeByte(world.dimension.protocolId);
                 packet.writeByte(0);
-                packet.writeByte(MAX_PLAYERS);
+                packet.writeByte(Math.min(255, playerCapacity(players.get())));
                 Packets.writeString(packet, "default");
                 packet.writeBoolean(false);
             });

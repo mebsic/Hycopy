@@ -56,7 +56,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BuildMapConfigService {
     public static final String LIMBO_SPAWN_SAVE_FAILED = ChatColor.RED + "Failed to set the Limbo spawn!";
-    private static final Path LIMBO_REGION_DIRECTORY = Paths.get("DIM1", "region");
     private static final DecimalFormat COORD_FORMAT = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
     private static final DecimalFormat NUMBER_FORMAT = new DecimalFormat("#,###", DecimalFormatSymbols.getInstance(Locale.US));
     private static final double HOLOGRAM_LINE_SPACING = 0.30d;
@@ -251,13 +250,13 @@ public class BuildMapConfigService {
             reportExportFailure(player, limbo, "World \"" + mapWorld + "\" is not loaded.");
             return;
         }
+        World.Environment sourceEnvironment = sourceWorld.getEnvironment();
         MapConfigStore limboStore = limbo ? mapConfigStore() : null;
         Location playerLocation = player.getLocation();
         Location limboSpawn = null;
         if (limbo) {
-            if (playerLocation.getWorld() != sourceWorld || !MongoManager.LIMBO_MAP_KEY.equals(sourceWorld.getName())
-                    || sourceWorld.getEnvironment() != World.Environment.THE_END) {
-                reportExportFailure(player, true, "The editor must be in the Limbo End world.");
+            if (playerLocation.getWorld() != sourceWorld || !MongoManager.LIMBO_MAP_KEY.equals(sourceWorld.getName())) {
+                reportExportFailure(player, true, "The editor must be in the Limbo world.");
                 return;
             }
             if (limboStore == null) {
@@ -369,7 +368,7 @@ public class BuildMapConfigService {
                 MapExportTarget exportTarget = exportTargets.get(i);
                 try {
                     if (limbo) {
-                        replaceLimboTemplate(sourcePath, exportTarget.targetPath, () -> {
+                        replaceLimboTemplate(sourcePath, exportTarget.targetPath, sourceEnvironment, () -> {
                             if (setLimboSpawn) {
                                 limboStore.saveLimboSpawn(savedLimboSpawn);
                             }
@@ -409,7 +408,7 @@ public class BuildMapConfigService {
                 try {
                     WorldCreator creator = new WorldCreator(sourceWorldName);
                     if (limbo) {
-                        creator.environment(World.Environment.THE_END);
+                        creator.environment(sourceEnvironment);
                     }
                     World reloadedWorld = Bukkit.createWorld(creator);
                     if (reloadedWorld == null) {
@@ -4576,11 +4575,26 @@ public class BuildMapConfigService {
         normalizeExportPermissionsRecursively(target);
     }
 
-    private void replaceLimboTemplate(Path source, Path target, Runnable saveSpawn) throws IOException {
+    private void replaceLimboTemplate(Path source, Path target, World.Environment environment, Runnable saveSpawn)
+            throws IOException {
+        Path regionDirectory;
+        switch (environment) {
+            case NORMAL:
+                regionDirectory = Paths.get("region");
+                break;
+            case NETHER:
+                regionDirectory = Paths.get("DIM-1", "region");
+                break;
+            case THE_END:
+                regionDirectory = Paths.get("DIM1", "region");
+                break;
+            default:
+                throw new IOException("Unsupported Limbo world environment: " + environment);
+        }
         Path levelData = source.resolve("level.dat");
-        Path regions = source.resolve(LIMBO_REGION_DIRECTORY);
+        Path regions = source.resolve(regionDirectory);
         if (!Files.isRegularFile(levelData) || !Files.isDirectory(regions)) {
-            throw new IOException("Limbo requires level.dat and DIM1/region/ in " + source);
+            throw new IOException("Limbo requires level.dat and " + regionDirectory + " in " + source);
         }
 
         Path parent = Files.createDirectories(target.getParent());
@@ -4589,7 +4603,7 @@ public class BuildMapConfigService {
         Path previous = staging.resolve("previous");
         boolean retainBackup = false;
         try {
-            Path publishedRegions = replacement.resolve(LIMBO_REGION_DIRECTORY);
+            Path publishedRegions = replacement.resolve(regionDirectory);
             copyDirectoryReplacing(regions, publishedRegions);
             Path publishedLevelData = Files.copy(levelData, replacement.resolve("level.dat"));
             applyExportPermissions(replacement, true);

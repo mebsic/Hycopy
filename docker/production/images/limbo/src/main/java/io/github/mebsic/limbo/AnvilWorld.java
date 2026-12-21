@@ -8,6 +8,7 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -23,10 +24,12 @@ final class AnvilWorld {
 
     private final Path regions;
     private final LinkedHashMap<ChunkPos, Optional<Chunk>> cache = new LinkedHashMap<>(CACHE_SIZE, 0.75f, true);
+    final Dimension dimension;
     final Spawn spawn;
 
     AnvilWorld(Path directory, Spawn spawn) throws IOException {
-        regions = directory.resolve("DIM1").resolve("region");
+        dimension = findDimension(directory);
+        regions = directory.resolve(dimension.regionDirectory);
         this.spawn = spawn;
         try (InputStream data = new GZIPInputStream(Files.newInputStream(directory.resolve("level.dat")))) {
             Nbt.Compound level = Nbt.read(data).require("Data", Nbt.Compound.class);
@@ -37,6 +40,23 @@ final class AnvilWorld {
         if (chunk(spawn.chunk()).isEmpty()) {
             throw new IOException("The spawn chunk is missing in " + regions);
         }
+    }
+
+    private static Dimension findDimension(Path directory) throws IOException {
+        Dimension found = null;
+        for (Dimension candidate : Dimension.values()) {
+            if (!Files.isDirectory(directory.resolve(candidate.regionDirectory))) {
+                continue;
+            }
+            if (found != null) {
+                throw new IOException("Expected a single published Limbo dimension in " + directory);
+            }
+            found = candidate;
+        }
+        if (found == null) {
+            throw new IOException("No Limbo region directory found in " + directory);
+        }
+        return found;
     }
 
     synchronized Optional<Chunk> chunk(ChunkPos pos) throws IOException {
@@ -91,7 +111,8 @@ final class AnvilWorld {
         };
     }
 
-    private static Chunk encodeChunk(ChunkPos pos, Nbt.Compound level) throws IOException {
+    private Chunk encodeChunk(ChunkPos pos, Nbt.Compound level) throws IOException {
+        boolean hasSkyLight = dimension == Dimension.OVERWORLD;
         Section[] sections = new Section[16];
         int mask = 0;
         for (Object entry : level.require("Sections", Nbt.TagList.class).values()) {
@@ -102,17 +123,22 @@ final class AnvilWorld {
             if (y < 0 || y >= sections.length || sections[y] != null) {
                 throw new IOException("Invalid chunk section height " + y);
             }
-            sections[y] = encodeSection(section);
+            sections[y] = encodeSection(section, hasSkyLight);
             mask |= 1 << y;
         }
         if (mask == 0) {
-            sections[0] = new Section(new byte[BLOCKS_PER_SECTION * 2], new byte[LIGHT_BYTES]);
+            byte[] skyLight = hasSkyLight ? new byte[LIGHT_BYTES] : null;
+            if (hasSkyLight) {
+                Arrays.fill(skyLight, (byte) 0xff);
+            }
+            sections[0] = new Section(new byte[BLOCKS_PER_SECTION * 2], new byte[LIGHT_BYTES], skyLight);
             mask = 1;
         }
         byte[] biomes = bytes(level, "Biomes", 256);
         int sectionMask = mask;
+        int sectionSize = SECTION_BYTES + (hasSkyLight ? LIGHT_BYTES : 0);
         List<byte[]> packets = new ArrayList<>();
-        packets.add(chunkPacket(pos, sectionMask, biomes.length + Integer.bitCount(mask) * SECTION_BYTES, out -> {
+        packets.add(chunkPacket(pos, sectionMask, biomes.length + Integer.bitCount(mask) * sectionSize, out -> {
             for (Section section : sections) {
                 if (section != null) {
                     out.write(section.states());
@@ -121,6 +147,13 @@ final class AnvilWorld {
             for (Section section : sections) {
                 if (section != null) {
                     out.write(section.blockLight());
+                }
+            }
+            if (hasSkyLight) {
+                for (Section section : sections) {
+                    if (section != null) {
+                        out.write(section.skyLight());
+                    }
                 }
             }
             out.write(biomes);
@@ -133,7 +166,7 @@ final class AnvilWorld {
         return new Chunk(packets, sections);
     }
 
-    private static Section encodeSection(Nbt.Compound section) throws IOException {
+    private static Section encodeSection(Nbt.Compound section, boolean hasSkyLight) throws IOException {
         byte[] blockIds = bytes(section, "Blocks", BLOCKS_PER_SECTION);
         byte[] metadata = bytes(section, "Data", LIGHT_BYTES);
         byte[] add = section.tags().containsKey("Add") ? bytes(section, "Add", LIGHT_BYTES) : null;
@@ -147,7 +180,8 @@ final class AnvilWorld {
             states[i * 2] = (byte) state;
             states[i * 2 + 1] = (byte) (state >>> 8);
         }
-        return new Section(states, bytes(section, "BlockLight", LIGHT_BYTES));
+        byte[] skyLight = hasSkyLight ? bytes(section, "SkyLight", LIGHT_BYTES) : null;
+        return new Section(states, bytes(section, "BlockLight", LIGHT_BYTES), skyLight);
     }
 
     private static int nibble(byte[] data, int index) {
@@ -248,6 +282,20 @@ final class AnvilWorld {
         }
     }
 
-    private record Section(byte[] states, byte[] blockLight) {
+    enum Dimension {
+        OVERWORLD(0, "region"),
+        NETHER(-1, "DIM-1/region"),
+        END(1, "DIM1/region");
+
+        final int protocolId;
+        private final String regionDirectory;
+
+        Dimension(int protocolId, String regionDirectory) {
+            this.protocolId = protocolId;
+            this.regionDirectory = regionDirectory;
+        }
+    }
+
+    private record Section(byte[] states, byte[] blockLight, byte[] skyLight) {
     }
 }

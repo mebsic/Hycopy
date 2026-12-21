@@ -26,7 +26,7 @@ The commands below build and run the Minecraft network. They are separate from t
    docker/production/config.json
    ```
 
-4. Upload your [Limbo world](/limbo#upload-the-end-world), then start the stack:
+4. Upload your [Limbo world](/limbo#upload-the-world), then start the stack:
 
    ```bash
    docker compose up --build

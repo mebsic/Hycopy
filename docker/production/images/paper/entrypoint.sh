@@ -884,14 +884,19 @@ if [[ "${SERVER_KIND,,}" == "build" ]]; then
   fi
   if [[ -n "${MAP_ROOT_DEVELOPMENT}" && -d "${MAP_ROOT_DEVELOPMENT}/limbo" && ! -e "${DATA_DIR}/limbo" ]]; then
     limbo_source="${MAP_ROOT_DEVELOPMENT}/limbo"
-    if [[ ! -f "${limbo_source}/level.dat" || ! -d "${limbo_source}/DIM1/region" ]]; then
-      echo "[bootstrap] Limbo requires level.dat and DIM1/region/ in ${limbo_source}." >&2
+    if [[ ! -f "${limbo_source}/level.dat" || ( ! -d "${limbo_source}/region" \
+      && ! -d "${limbo_source}/DIM-1/region" && ! -d "${limbo_source}/DIM1/region" ) ]]; then
+      echo "[bootstrap] Limbo requires level.dat and a region directory in ${limbo_source}." >&2
       exit 1
     fi
     limbo_import="$(mktemp -d "${DATA_DIR}/.limbo-import.XXXXXX")"
-    mkdir "${limbo_import}/DIM1"
     cp -a "${limbo_source}/level.dat" "${limbo_import}/"
-    cp -a "${limbo_source}/DIM1/region" "${limbo_import}/DIM1/"
+    for limbo_region in region DIM-1/region DIM1/region; do
+      if [[ -d "${limbo_source}/${limbo_region}" ]]; then
+        mkdir -p "$(dirname "${limbo_import}/${limbo_region}")"
+        cp -a "${limbo_source}/${limbo_region}" "${limbo_import}/${limbo_region}"
+      fi
+    done
     mv "${limbo_import}" "${DATA_DIR}/limbo"
   fi
 fi

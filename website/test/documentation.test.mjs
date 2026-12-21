@@ -137,7 +137,7 @@ test('search contains guide text; assets, health, canonical URLs and sitemap are
   assert.equal(index[0].url, '/');
   assert.ok(index.every(page => !page.url.startsWith('/docs')));
   assert.match(index.find(page => page.url === '/murdermystery/edit-menu').text, /Player Spawn/);
-  assert.match(index.find(page => page.url === '/limbo').text, /\/mv import limbo THE_END/);
+  assert.match(index.find(page => page.url === '/limbo').text, /Use Multiverse to import the world as limbo/);
   const asset = await fetch(base + '/assets/styles.css');
   assert.equal(asset.status, 200);
   assert.match(asset.headers.get('content-type'), /text\/css/);
