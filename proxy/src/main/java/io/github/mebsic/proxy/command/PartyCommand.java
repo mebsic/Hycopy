@@ -357,7 +357,7 @@ public class PartyCommand implements SimpleCommand {
             sendFramed(player, disbandedMessage);
             for (UUID member : party.getMembers()) {
                 if (!member.equals(player.getUniqueId())) {
-                    proxy.getPlayer(member).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+                    proxy.getPlayer(member).ifPresent(target ->
                             sendFramedWithShort(target, singleLine(disbandedMessage))
                     );
                 }
@@ -377,7 +377,7 @@ public class PartyCommand implements SimpleCommand {
             return;
         }
         for (UUID member : party.getMembers()) {
-            proxy.getPlayer(member).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+            proxy.getPlayer(member).ifPresent(target ->
                     sendFramedWithShort(target,
                             singleLine(Components.partyStatus(
                                     formatNameWithRank(player.getUniqueId(), player.getUsername()),
@@ -413,7 +413,7 @@ public class PartyCommand implements SimpleCommand {
             if (member == null || member.equals(player.getUniqueId())) {
                 continue;
             }
-            proxy.getPlayer(member).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+            proxy.getPlayer(member).ifPresent(target ->
                     sendFramedWithShort(target, singleLine(disbandedMessage))
             );
         }
@@ -461,7 +461,7 @@ public class PartyCommand implements SimpleCommand {
                         .append(Component.text(" has been removed from the party.", NamedTextColor.YELLOW));
                 sendFramedToParty(playerId, kickedMessage);
                 String actorDisplay = formatNameWithRank(playerId, player.getUsername());
-                proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+                proxy.getPlayer(targetId).ifPresent(target ->
                         sendFramedWithShort(target,
                                 singleLine(Component.text("You have been kicked from the party by ", NamedTextColor.YELLOW)
                                         .append(LEGACY.deserialize(actorDisplay))))
@@ -1393,7 +1393,7 @@ public class PartyCommand implements SimpleCommand {
     }
 
     private void sendPartyInviteNotification(Player target, String formattedLeaderName, String commandLeaderName) {
-        if (target == null || LimboService.isInLimbo(target)) {
+        if (target == null) {
             return;
         }
         target.sendMessage(PartyComponents.longSeparator());
@@ -1468,8 +1468,7 @@ public class PartyCommand implements SimpleCommand {
             if (partyMemberId == null) {
                 continue;
             }
-            proxy.getPlayer(partyMemberId).filter(player -> !LimboService.isInLimbo(player))
-                    .ifPresent(player -> sendFramedWithShort(player, lines));
+            proxy.getPlayer(partyMemberId).ifPresent(player -> sendFramedWithShort(player, lines));
         }
     }
 

@@ -1011,7 +1011,7 @@ public class PartyService {
     }
 
     private void sendFramed(Player player, List<Component> lines) {
-        if (player == null || LimboService.isInLimbo(player)) {
+        if (player == null) {
             return;
         }
         player.sendMessage(PartyComponents.longSeparator());

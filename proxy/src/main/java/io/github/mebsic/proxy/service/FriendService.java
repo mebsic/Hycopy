@@ -433,7 +433,7 @@ public class FriendService {
                 continue;
             }
             try {
-                proxy.getPlayer(friendId).filter(friend -> !LimboService.isInLimbo(friend)).ifPresent(friend ->
+                proxy.getPlayer(friendId).ifPresent(friend ->
                         friend.sendMessage(Components.friendStatus(formattedName, joined))
                 );
             } catch (Throwable ignored) {
@@ -558,7 +558,7 @@ public class FriendService {
             return;
         }
         String formattedTargetName = formatNameWithRank(targetId);
-        proxy.getPlayer(senderId).filter(sender -> !LimboService.isInLimbo(sender)).ifPresent(sender -> {
+        proxy.getPlayer(senderId).ifPresent(sender -> {
             sender.sendMessage(FriendComponents.longSeparator());
             sender.sendMessage(Components.friendRequestExpired(formattedTargetName));
             sender.sendMessage(FriendComponents.longSeparator());

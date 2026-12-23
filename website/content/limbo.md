@@ -6,6 +6,8 @@ Players moved to Limbo after five minutes of lobby inactivity see an AFK notice 
 
 Public chat is disabled in Limbo. Use `/msg`, `/reply`, or `/boop` to message friends, or `/immuted` to notify a friend while muted. Use `/pchat` to send one party message or `/chat party` to make party chat your active channel. `/chat all` switches back to the public channel. Staff can use `/staffchat` in Limbo.
 
+Use `/friend` and `/party` to send and accept requests and invites, manage your friends and party, and receive their notifications. Party warps into Limbo are blocked.
+
 ## World and compatibility
 
 Players enter a read-only world in Survival mode on Limbo’s standalone Minecraft 1.8 backend, with ViaVersion on Velocity supporting newer clients. Mobs never spawn, and the world clock stays at midnight.

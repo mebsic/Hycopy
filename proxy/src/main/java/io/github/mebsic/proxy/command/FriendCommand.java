@@ -8,7 +8,6 @@ import io.github.mebsic.core.util.MojangApi;
 import io.github.mebsic.proxy.service.BlockService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
 import io.github.mebsic.proxy.service.FriendService;
-import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PrivateMessageReplyService;
 import io.github.mebsic.proxy.service.RankResolver;
 import io.github.mebsic.proxy.util.Components;
@@ -223,7 +222,7 @@ public class FriendCommand implements SimpleCommand {
             return;
         }
         String senderFormattedName = friends.formatNameWithRank(player.getUniqueId());
-        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+        proxy.getPlayer(targetId).ifPresent(target ->
                 sendFramed(target, FriendComponents.friendRequestNotificationLines(senderFormattedName, player.getUsername())));
         sendFramed(player,
                 Component.text("You sent a friend request to ", NamedTextColor.YELLOW)
@@ -260,7 +259,7 @@ public class FriendCommand implements SimpleCommand {
                 Component.text("You are now friends with ", NamedTextColor.GREEN)
                         .append(colorName(targetId, name)));
         Component accepter = colorName(player.getUniqueId(), player.getUsername());
-        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+        proxy.getPlayer(targetId).ifPresent(target ->
                 sendFramed(target, accepter.append(Component.text(" accepted your friend request!", NamedTextColor.YELLOW)))
         );
     }
@@ -397,7 +396,7 @@ public class FriendCommand implements SimpleCommand {
                         .append(colorName(targetId, name))
                         .append(Component.text(" from your friends list!", NamedTextColor.YELLOW)));
         Component remover = LEGACY.deserialize(friends.formatNameWithRank(player.getUniqueId()));
-        proxy.getPlayer(targetId).filter(target -> !LimboService.isInLimbo(target)).ifPresent(target ->
+        proxy.getPlayer(targetId).ifPresent(target ->
                 sendFramed(target,
                         remover.append(Component.text(" removed you from their friends list!", NamedTextColor.YELLOW))));
     }
