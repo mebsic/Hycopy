@@ -256,6 +256,7 @@ public class HycopyProxyPlugin {
             registerCommand(commands, "lobby", hubCommand);
             this.limboService = new LimboService(this, proxy, registryService, pubSub);
             registerCommand(commands, "limbo", limboService);
+            registerCommand(commands, "locraw", LimboService.locrawCommand());
             registerCommand(commands, "maintenance", new MaintenanceCommand(proxy, this, config, mongoDatabase, motdCache, rankResolver));
             this.updateCommand = new UpdateCommand(proxy, this, rankResolver, logger);
             registerCommand(commands, "update", this.updateCommand);
@@ -766,16 +767,17 @@ public class HycopyProxyPlugin {
         }
 
         Player player = event.getPlayer();
-        if (LimboService.isInLimbo(player)) {
+        boolean inLimbo = LimboService.isInLimbo(player);
+        UUID playerId = player.getUniqueId();
+        ChatChannelService.ChatChannel channel = chatChannelService.getChannel(playerId);
+        if (inLimbo && channel != ChatChannelService.ChatChannel.PARTY) {
             return;
         }
-        UUID playerId = player.getUniqueId();
         String message = currentResult.getMessage().orElse(event.getMessage());
         if (message == null) {
             return;
         }
         boolean muted = chatRestrictionService != null && chatRestrictionService.isMuted(playerId);
-        ChatChannelService.ChatChannel channel = chatChannelService.getChannel(playerId);
         if (channel != ChatChannelService.ChatChannel.PARTY) {
             if (!message.trim().isEmpty() && chatChannelService.consumePartyChannelNotice(playerId)
                     && !partyService.isInParty(playerId)) {
@@ -788,20 +790,20 @@ public class HycopyProxyPlugin {
             }
             return;
         }
-        if (message.trim().isEmpty()) {
+        if (!inLimbo) {
             denyPlayerChat(event);
+        }
+        if (message.trim().isEmpty()) {
             return;
         }
 
         if (!partyService.isInParty(playerId)) {
             chatChannelService.setChannel(playerId, ChatChannelService.ChatChannel.ALL);
             sendPartyChannelResetMessage(player);
-            denyPlayerChat(event);
             return;
         }
         if (muted) {
             sendMuteMessage(player);
-            denyPlayerChat(event);
             return;
         }
         if (partyService.isPartyChatMuted(playerId)
@@ -809,7 +811,6 @@ public class HycopyProxyPlugin {
                 && !partyService.isModerator(playerId)
                 && !isStaff(playerId)) {
             sendPartyChatFramed(player, Component.text("This party is currently muted!", NamedTextColor.RED));
-            denyPlayerChat(event);
             return;
         }
         String renderedMessage = renderPartyMessage(playerId, message);
@@ -819,7 +820,6 @@ public class HycopyProxyPlugin {
                 memberId -> canReceivePartyChat(playerId, memberId)
         );
         storeChatMessage(player, message, ChatChannelService.ChatChannel.PARTY);
-        denyPlayerChat(event);
     }
 
     private void denyPlayerChat(PlayerChatEvent event) {

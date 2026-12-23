@@ -8,7 +8,6 @@ import io.github.mebsic.core.util.MojangApi;
 import io.github.mebsic.proxy.service.BlockService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
 import io.github.mebsic.proxy.service.FriendService;
-import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PrivateMessageReplyService;
 import io.github.mebsic.proxy.service.RankResolver;
 import io.github.mebsic.proxy.util.Components;
@@ -55,9 +54,6 @@ public class BoopCommand implements SimpleCommand {
             return;
         }
         Player sender = (Player) invocation.source();
-        if (LimboService.isInLimbo(sender)) {
-            return;
-        }
         String[] args = invocation.arguments();
         if (args.length != 1) {
             sender.sendMessage(Component.text("Invalid usage! Use: /boop <player>", NamedTextColor.RED));
@@ -95,9 +91,6 @@ public class BoopCommand implements SimpleCommand {
             return;
         }
         Player recipient = target.get();
-        if (!LimboService.canReceivePrivateChat(sender, recipient)) {
-            return;
-        }
         friends.rememberName(sender.getUniqueId(), sender.getUsername());
         friends.rememberName(recipient.getUniqueId(), recipient.getUsername());
         String senderDisplay = formatRankedName(sender.getUniqueId(), sender.getUsername());

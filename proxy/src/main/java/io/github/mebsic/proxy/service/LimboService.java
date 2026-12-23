@@ -18,6 +18,7 @@ import com.velocitypowered.api.proxy.player.TabList;
 import com.velocitypowered.api.proxy.player.TabListEntry;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import io.github.mebsic.core.command.LocrawCommand;
 import io.github.mebsic.core.server.ServerType;
 import io.github.mebsic.core.service.PubSubService;
 import io.github.mebsic.core.service.PunishmentService.PunishmentAction;
@@ -41,8 +42,6 @@ public final class LimboService implements SimpleCommand {
     private static final MinecraftChannelIdentifier ACTIVITY_CHANNEL =
             MinecraftChannelIdentifier.from(NetworkConstants.LOBBY_ACTIVITY_CHANNEL);
     private static final Component UNAVAILABLE = Component.text("Limbo is currently unavailable!", NamedTextColor.RED);
-    private static final Component CHAT_UNAVAILABLE =
-            Component.text("That player can't receive chat right now!", NamedTextColor.RED);
     private static final Component ARRIVAL = Component.text("You were spawned in Limbo.", NamedTextColor.RED)
             .append(Component.newline())
             .append(Component.text("/limbo for more information.", NamedTextColor.AQUA));
@@ -113,6 +112,23 @@ public final class LimboService implements SimpleCommand {
             return;
         }
         connectToLimbo(player, destination, player.getCurrentServer().orElse(null), false);
+    }
+
+    public static SimpleCommand locrawCommand() {
+        LocrawCommand locraw = new LocrawCommand(() -> SERVER_NAME, () -> ServerType.LIMBO, () -> "");
+        return new SimpleCommand() {
+            @Override
+            public boolean hasPermission(Invocation invocation) {
+                return invocation.source() instanceof Player player && isInLimbo(player);
+            }
+
+            @Override
+            public void execute(Invocation invocation) {
+                locraw.execute(invocation.source() instanceof Player, invocation.arguments(),
+                        message -> invocation.source().sendMessage(Component.text(message)),
+                        message -> invocation.source().sendMessage(Component.text(message, NamedTextColor.RED)));
+            }
+        };
     }
 
     @Subscribe
@@ -210,14 +226,6 @@ public final class LimboService implements SimpleCommand {
 
     public static boolean isLimboServer(String serverName) {
         return SERVER_NAME.equals(serverName);
-    }
-
-    public static boolean canReceivePrivateChat(Player sender, Player recipient) {
-        if (isInLimbo(recipient)) {
-            sender.sendMessage(CHAT_UNAVAILABLE);
-            return false;
-        }
-        return true;
     }
 
     private static boolean isLimbo(ServerConnection connection) {

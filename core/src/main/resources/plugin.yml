@@ -79,6 +79,8 @@ commands:
     usage: /help [report/general/linking]
   whereami:
     usage: /whereami
+  locraw:
+    usage: /locraw
   map:
     usage: /map
     aliases: [wtfmap]

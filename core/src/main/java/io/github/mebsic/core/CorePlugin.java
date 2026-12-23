@@ -19,6 +19,7 @@ import io.github.mebsic.core.command.GoldCommand;
 import io.github.mebsic.core.command.HelpCommand;
 import io.github.mebsic.core.command.KaboomCommand;
 import io.github.mebsic.core.command.KickCommand;
+import io.github.mebsic.core.command.LocrawCommand;
 import io.github.mebsic.core.command.MapCommand;
 import io.github.mebsic.core.command.MuteCommand;
 import io.github.mebsic.core.command.MysteryDustCommand;
@@ -94,6 +95,7 @@ import io.github.mebsic.core.util.NetworkConstants;
 import io.github.mebsic.core.util.RankColorUtil;
 import io.github.mebsic.game.listener.TablistListener;
 import io.github.mebsic.game.listener.ReturnToLobbyListener;
+import io.github.mebsic.game.manager.GameManager;
 import io.github.mebsic.game.model.GameState;
 import io.github.mebsic.game.service.TablistService;
 import org.bukkit.ChatColor;
@@ -353,6 +355,23 @@ public class CorePlugin extends JavaPlugin implements CoreApi, Listener, PluginM
         }
         if (getCommand("whereami") != null) {
             getCommand("whereami").setExecutor(new WhereAmICommand(this));
+        }
+        PluginCommand locraw = getCommand("locraw");
+        if (locraw != null) {
+            LocrawCommand locrawCommand = new LocrawCommand(
+                    () -> getConfig().getString("server.id", ""),
+                    this::getServerType,
+                    () -> {
+                        GameManager game = getServer().getServicesManager().load(GameManager.class);
+                        return game == null ? "" : game.getActiveMapName();
+                    }
+            );
+            locraw.setExecutor((sender, command, label, args) -> {
+                locrawCommand.execute(sender instanceof Player, args, sender::sendMessage,
+                        message -> sender.sendMessage(ChatColor.RED + message));
+                return true;
+            });
+            locraw.setTabCompleter((sender, command, alias, args) -> Collections.emptyList());
         }
         if (getCommand("map") != null) {
             getCommand("map").setExecutor(new MapCommand(this));

@@ -2,7 +2,6 @@ package io.github.mebsic.proxy.command;
 
 import io.github.mebsic.core.util.CommonMessages;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
-import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.StaffChatService;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
@@ -31,9 +30,6 @@ public class StaffChatCommand implements SimpleCommand {
             return;
         }
         Player player = (Player) invocation.source();
-        if (LimboService.isInLimbo(player)) {
-            return;
-        }
         if (staffChat == null || !staffChat.isStaff(player.getUniqueId())) {
             player.sendMessage(Component.text(CommonMessages.NO_PERMISSION_COMMAND, NamedTextColor.RED));
             return;

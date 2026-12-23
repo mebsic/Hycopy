@@ -35,14 +35,14 @@ public class StaffChatService {
     }
 
     public void broadcastChat(Player sender, String message) {
-        if (sender == null || message == null || LimboService.isInLimbo(sender)) {
+        if (sender == null || message == null) {
             return;
         }
         storeStaffChatMessage(sender, message);
         String renderedMessage = renderMessage(sender.getUniqueId(), message, "§f");
         String formattedSender = formatStatusName(sender);
         proxy.getAllPlayers().forEach(target -> {
-            if (!LimboService.isInLimbo(target) && isStaff(target.getUniqueId())) {
+            if (isStaff(target.getUniqueId())) {
                 target.sendMessage(Components.staffChat(formattedSender, renderedMessage));
             }
         });

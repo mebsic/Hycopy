@@ -6,7 +6,6 @@ import io.github.mebsic.proxy.service.BlockService;
 import io.github.mebsic.proxy.service.ChatChannelService;
 import io.github.mebsic.proxy.service.ChatMessageService;
 import io.github.mebsic.proxy.service.ChatRestrictionService;
-import io.github.mebsic.proxy.service.LimboService;
 import io.github.mebsic.proxy.service.PartyService;
 import io.github.mebsic.proxy.service.RankResolver;
 import io.github.mebsic.proxy.util.Components;
@@ -59,9 +58,6 @@ public class PartyChatCommand implements SimpleCommand {
             return;
         }
         Player player = (Player) invocation.source();
-        if (LimboService.isInLimbo(player)) {
-            return;
-        }
         UUID playerId = player.getUniqueId();
         if (parties == null || !parties.isInParty(playerId)) {
             sendNotInParty(player);

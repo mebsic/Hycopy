@@ -602,9 +602,6 @@ public class FriendCommand implements SimpleCommand {
     }
 
     private void handleMessage(Player player, String[] args) {
-        if (LimboService.isInLimbo(player)) {
-            return;
-        }
         if (args.length < 3) {
             sendInvalidUsage(player, cmd("msg <player> <message>"));
             return;
@@ -648,9 +645,6 @@ public class FriendCommand implements SimpleCommand {
         }
         friends.rememberName(sender.getUniqueId(), sender.getUsername());
         proxy.getPlayer(targetId).ifPresentOrElse(target -> {
-            if (!LimboService.canReceivePrivateChat(sender, target)) {
-                return;
-            }
             friends.rememberName(target.getUniqueId(), target.getUsername());
             String senderDisplay = friends.formatNameWithRank(sender.getUniqueId());
             String targetDisplay = friends.formatNameWithRank(target.getUniqueId());

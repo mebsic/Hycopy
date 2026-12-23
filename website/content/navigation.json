@@ -15,7 +15,7 @@
       { "slug": "murdermystery/creating-maps", "title": "Creation", "description": "Create Murder Mystery hub and game maps with the build server's editor.", "icon": "map" },
       { "slug": "murdermystery/edit-menu", "title": "Editor", "description": "Configure Murder Mystery spawns, NPCs, parkour, and leaderboards.", "icon": "grid" }
     ] },
-    { "slug": "limbo", "title": "Limbo", "description": "Import a world, publish it, and manage its spawn on the build server.", "icon": "map" },
+    { "slug": "limbo", "title": "Limbo", "description": "Private waiting area for players who go AFK in a lobby or enter with /limbo.", "icon": "map" },
     { "slug": "map-templates", "title": "Templates", "description": "Export worlds and understand how servers choose their maps.", "icon": "layers" }
   ] },
   { "label": "Project", "pages": [

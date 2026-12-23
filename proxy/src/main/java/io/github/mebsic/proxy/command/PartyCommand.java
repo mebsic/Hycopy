@@ -706,6 +706,14 @@ public class PartyCommand implements SimpleCommand {
             sendFramed(player, Component.text("Cannot determine the current server!", NamedTextColor.RED));
             return;
         }
+        if (LimboService.isLimboServer(targetName)) {
+            Component message = Component.text("You can't party warp into limbo!", NamedTextColor.RED);
+            sendFramed(player, message);
+            for (Player partyMember : onlinePartyMembers(player.getUniqueId())) {
+                sendFramed(partyMember, message);
+            }
+            return;
+        }
         RegisteredServer target = proxy.getServer(targetName).orElse(null);
         if (target == null) {
             sendFramed(player, Component.text("Cannot determine the current server!", NamedTextColor.RED));
@@ -838,9 +846,6 @@ public class PartyCommand implements SimpleCommand {
     }
 
     private void handleChat(Player player, String[] args, int start) {
-        if (LimboService.isInLimbo(player)) {
-            return;
-        }
         if (!parties.isInParty(player.getUniqueId())) {
             sendNotInParty(player);
             return;

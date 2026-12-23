@@ -791,8 +791,7 @@ public class PartyService {
             if (recipientFilter != null && !recipientFilter.test(member)) {
                 continue;
             }
-            proxy.getPlayer(member).filter(player -> !LimboService.isInLimbo(player))
-                    .ifPresent(player -> player.sendMessage(message));
+            proxy.getPlayer(member).ifPresent(player -> player.sendMessage(message));
         }
     }
 

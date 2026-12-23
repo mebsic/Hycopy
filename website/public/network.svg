@@ -1,1 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-labelledby="title description"><title id="title">Hycopy network architecture</title><desc id="description">A Minecraft client connects to Velocity on port 25565. Velocity routes to Paper hubs, games, and build servers. MongoDB and Redis provide shared data and coordination.</desc><rect width="760" height="380" rx="20" fill="#fafafa"/><g fill="none" stroke="#bfbfbf" stroke-width="2"><path d="M380 80v25m0 55v30M130 190h500m-500 0v25m250-25v25m250-25v25M130 270v25h500v-25m-250 25v25"/></g><g font-family="system-ui,sans-serif" text-anchor="middle"><rect x="267" y="25" width="226" height="55" rx="12" fill="#fff" stroke="#e5e5e5"/><text x="380" y="58" font-size="17" fill="#000">Minecraft Java client</text><rect x="267" y="105" width="226" height="55" rx="12" fill="#e5e5e5" stroke="#bfbfbf"/><text x="380" y="137" font-size="17" font-weight="600" fill="#000">Velocity :25565</text><g fill="#fff" stroke="#e5e5e5"><rect x="30" y="215" width="200" height="55" rx="12"/><rect x="280" y="215" width="200" height="55" rx="12"/><rect x="530" y="215" width="200" height="55" rx="12"/></g><g font-size="17" fill="#000"><text x="130" y="249">Paper hubs</text><text x="380" y="249">Paper games</text><text x="630" y="249">Paper build</text></g><rect x="220" y="320" width="320" height="40" rx="10" fill="#ededed" stroke="#ccc"/><text x="380" y="346" font-size="15" fill="#000">MongoDB + Redis shared services</text><text x="515" y="179" font-size="12" fill="#737373">registry discovery + routing</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 0 752 452" role="img" aria-labelledby="title description">
+  <title id="title">Hycopy network architecture</title>
+  <desc id="description">Minecraft Java clients connect to Velocity on port 25565. ViaVersion supports newer clients. Velocity routes players to the Lobby, Games, Build Server, and Limbo, the AFK lobby. Redis handles match requests and events. Paper servers report heartbeats to MongoDB, and Limbo connects to MongoDB at startup. Velocity sends update requests to the Control Panel, which reads player counts and scaling policies and writes drain state in MongoDB.</desc>
+  <rect x="-16" width="752" height="452" rx="20" fill="#fafafa"/>
+
+  <g fill="none" stroke="#858585" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M360 78v25m0 60v27M99 190h522M99 190v26m174-26v26m174-26v26m174-26v26"/>
+    <path d="M99 272v22h348v-22m-174 0v45m-39 24v-24h252v24"/>
+    <g stroke-dasharray="2 5">
+      <path d="M178 133 H250"/>
+      <path d="M18 133 H-2 Q-8 133 -8 139 V363 Q-8 369 -2 369 H138"/>
+      <path d="M621 272 V422 Q621 430 613 430 H242 Q234 430 234 422 V397"/>
+    </g>
+  </g>
+
+  <g stroke="#858585">
+    <rect x="250" y="24" width="220" height="54" rx="12" fill="#fff"/>
+    <rect x="250" y="103" width="220" height="60" rx="12" fill="#e5e5e5"/>
+    <rect x="18" y="103" width="160" height="60" rx="12" fill="#ededed"/>
+    <g fill="#fff">
+      <rect x="24" y="216" width="150" height="56" rx="12"/>
+      <rect x="198" y="216" width="150" height="56" rx="12"/>
+      <rect x="372" y="216" width="150" height="56" rx="12"/>
+      <rect x="546" y="216" width="150" height="56" rx="12"/>
+    </g>
+    <g fill="#ededed">
+      <rect x="138" y="341" width="192" height="56" rx="10"/>
+      <rect x="390" y="341" width="192" height="56" rx="10"/>
+    </g>
+  </g>
+
+  <g font-family="system-ui, sans-serif" text-anchor="middle">
+    <g fill="#111" font-size="19" font-weight="600">
+      <text x="360" y="58">Minecraft Java client</text>
+      <text x="360" y="129">Velocity Proxy</text>
+      <text x="98" y="129">Control Panel</text>
+      <text x="99" y="251">Lobby</text>
+      <text x="273" y="251">Games</text>
+      <text x="447" y="251">Build Server</text>
+      <text x="621" y="241">Limbo</text>
+      <text x="234" y="366">MongoDB</text>
+      <text x="486" y="366">Redis</text>
+    </g>
+    <g fill="#555" font-size="15">
+      <text x="360" y="150">Port 25565 · ViaVersion</text>
+      <text x="98" y="150">Rollouts and scaling</text>
+      <text x="621" y="260">AFK lobby</text>
+      <text x="234" y="385">Profiles and registry</text>
+      <text x="486" y="385">Queues and events</text>
+    </g>
+    <g fill="#555" font-size="14">
+      <text x="214" y="123">/update</text>
+      <text x="222" y="331" text-anchor="end">Server heartbeats</text>
+      <text x="486" y="416">Match requests and pub/sub</text>
+      <text x="77" y="387" font-size="13">
+        <tspan x="77">Reads counts</tspan>
+        <tspan x="77" dy="15">and policies</tspan>
+        <tspan x="77" dy="15">Writes drain state</tspan>
+      </text>
+    </g>
+  </g>
+</svg>

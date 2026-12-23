@@ -52,6 +52,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -357,6 +358,7 @@ public class MurderMysteryPlugin extends JavaPlugin implements HubContext {
                 () -> gameManager == null ? GameState.WAITING : gameManager.getState()
         );
         this.gameManager = new MurderMysteryGameManager(corePlugin, bossBarService);
+        getServer().getServicesManager().register(GameManager.class, gameManager, this, ServicePriority.Normal);
         this.queueService = new QueueService(this, gameManager);
         getServer().getPluginManager().registerEvents(new TablistListener(this, gameManager.getTablistService()), this);
         this.tablistTask = getServer().getScheduler().runTaskTimer(this, () -> gameManager.getTablistService().updateAll(), 20L, 20L);
