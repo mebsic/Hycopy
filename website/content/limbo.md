@@ -8,9 +8,7 @@ Public chat is disabled in Limbo. Use `/msg`, `/reply`, or `/boop` to message fr
 
 ## World and compatibility
 
-Players enter in Survival mode in a read-only world with no mob spawning. The world clock stays at midnight.
-
-Limbo runs on a standalone Minecraft 1.8 backend. Velocity uses ViaVersion to support newer clients.
+Players enter a read-only world in Survival mode on Limbo’s standalone Minecraft 1.8 backend, with ViaVersion on Velocity supporting newer clients. Mobs never spawn, and the world clock stays at midnight.
 
 ## Player capacity
 

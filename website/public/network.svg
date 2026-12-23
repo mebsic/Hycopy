@@ -8,15 +8,15 @@
     <path d="M99 272v22h348v-22m-174 0v45m-39 24v-24h252v24"/>
     <g stroke-dasharray="2 5">
       <path d="M178 133 H250"/>
-      <path d="M18 133 H-2 Q-8 133 -8 139 V363 Q-8 369 -2 369 H138"/>
-      <path d="M621 272 V422 Q621 430 613 430 H242 Q234 430 234 422 V397"/>
+      <path d="M24 133 H8 Q2 133 2 139 V363 Q2 369 8 369 H138"/>
+      <path d="M696 244 H712 Q718 244 718 250 V422 Q718 430 710 430 H242 Q234 430 234 422 V397"/>
     </g>
   </g>
 
   <g stroke="#858585">
     <rect x="250" y="24" width="220" height="54" rx="12" fill="#fff"/>
     <rect x="250" y="103" width="220" height="60" rx="12" fill="#e5e5e5"/>
-    <rect x="18" y="103" width="160" height="60" rx="12" fill="#ededed"/>
+    <rect x="24" y="103" width="154" height="60" rx="12" fill="#ededed"/>
     <g fill="#fff">
       <rect x="24" y="216" width="150" height="56" rx="12"/>
       <rect x="198" y="216" width="150" height="56" rx="12"/>
@@ -33,7 +33,7 @@
     <g fill="#111" font-size="19" font-weight="600">
       <text x="360" y="58">Minecraft Java client</text>
       <text x="360" y="129">Velocity Proxy</text>
-      <text x="98" y="129">Control Panel</text>
+      <text x="101" y="129">Control Panel</text>
       <text x="99" y="251">Lobby</text>
       <text x="273" y="251">Games</text>
       <text x="447" y="251">Build Server</text>
@@ -43,7 +43,7 @@
     </g>
     <g fill="#555" font-size="15">
       <text x="360" y="150">Port 25565 · ViaVersion</text>
-      <text x="98" y="150">Rollouts and scaling</text>
+      <text x="101" y="150">Rollouts and scaling</text>
       <text x="621" y="260">AFK lobby</text>
       <text x="234" y="385">Profiles and registry</text>
       <text x="486" y="385">Queues and events</text>

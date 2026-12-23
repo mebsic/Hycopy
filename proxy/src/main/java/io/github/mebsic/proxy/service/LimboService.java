@@ -119,7 +119,8 @@ public final class LimboService implements SimpleCommand {
         return new SimpleCommand() {
             @Override
             public boolean hasPermission(Invocation invocation) {
-                return invocation.source() instanceof Player player && isInLimbo(player);
+                return invocation.source() instanceof Player player
+                        && (invocation.arguments().length != 0 || isInLimbo(player));
             }
 
             @Override
