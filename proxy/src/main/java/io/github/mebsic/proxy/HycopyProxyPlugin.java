@@ -572,14 +572,16 @@ public class HycopyProxyPlugin {
     private void checkFindTransfer(ServerPreConnectEvent event, FindTransfer transfer) {
         Player player = event.getPlayer();
         String serverName = transfer.destination.getServerInfo().getName();
+        boolean limbo = LimboService.isLimboServer(serverName);
         ServerRegistryService registry = registryService;
-        ServerRegistryService.ServerDetails details = registry == null ? null : registry.findServerDetails(serverName).orElse(null);
+        ServerRegistryService.ServerDetails details = limbo || registry == null
+                ? null : registry.findServerDetails(serverName).orElse(null);
         String failure = null;
-        if (details == null || !allowsFindTransfer(details)
-                || proxy.getServer(serverName).orElse(null) != transfer.destination) {
+        if (proxy.getServer(serverName).orElse(null) != transfer.destination
+                || (!limbo && (details == null || !allowsFindTransfer(details)))) {
             failure = "That server is no longer accepting players!";
-        } else if (!hasCapacity(details, 1)
-                || (details.getMaxPlayers() > 0 && transfer.destination.getPlayersConnected().size() >= details.getMaxPlayers())) {
+        } else if (details != null && (!hasCapacity(details, 1)
+                || (details.getMaxPlayers() > 0 && transfer.destination.getPlayersConnected().size() >= details.getMaxPlayers()))) {
             failure = "That server is full!";
         } else if (proxy.getPlayer(transfer.targetId).flatMap(Player::getCurrentServer)
                 .filter(connection -> connection.getServer() == transfer.destination).isEmpty()) {

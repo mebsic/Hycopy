@@ -389,8 +389,23 @@ public class FindMenu extends Menu {
             }
             addPlayersFromServerDocument(players, doc);
         }
+        addLimboPlayers(plugin, players);
         addCurrentServerPlayers(plugin, players);
         return players;
+    }
+
+    private static void addLimboPlayers(CorePlugin plugin, Map<UUID, FindPlayer> players) {
+        String serverId = ServerType.LIMBO.getId().toLowerCase(Locale.ROOT);
+        MongoCollection<Document> presence = plugin.getMongoManager().getCollection(MongoManager.FRIENDS_COLLECTION);
+        for (Document doc : presence.find(Filters.and(
+                Filters.eq("status.serverName", serverId), Filters.eq("status.online", true)))
+                .projection(new Document("uuid", 1).append("name", 1))) {
+            UUID uuid = parseUuid(doc.getString("uuid"));
+            String name = safeString(doc.getString("name"));
+            if (uuid != null && !name.isEmpty()) {
+                players.putIfAbsent(uuid, new FindPlayer(uuid, name, serverId));
+            }
+        }
     }
 
     private static boolean isUsableServerDocument(Document doc,
