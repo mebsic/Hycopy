@@ -2,6 +2,7 @@ package io.github.mebsic.core.command;
 
 import io.github.mebsic.core.CorePlugin;
 import io.github.mebsic.core.server.ServerType;
+import io.github.mebsic.core.util.CommonMessages;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -20,12 +21,12 @@ public class WhereAmICommand implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String serverName = plugin.getConfig().getString("server.id", "");
         if (serverName == null || serverName.trim().isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "Cannot determine the current server! Please try again later.");
+            sender.sendMessage(ChatColor.RED + CommonMessages.CURRENT_SERVER_NOT_FOUND);
             return true;
         }
         String displayName = toDisplayServerName(serverName.trim(), plugin.getServerType());
         if (displayName.isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "Cannot determine the current server! Please try again later.");
+            sender.sendMessage(ChatColor.RED + CommonMessages.CURRENT_SERVER_NOT_FOUND);
             return true;
         }
         sender.sendMessage(ChatColor.AQUA + "You are currently connected to server " + ChatColor.GOLD + displayName);

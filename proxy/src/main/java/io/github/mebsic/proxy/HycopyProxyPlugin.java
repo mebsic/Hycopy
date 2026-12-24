@@ -257,6 +257,7 @@ public class HycopyProxyPlugin {
             this.limboService = new LimboService(this, proxy, registryService, pubSub);
             registerCommand(commands, "limbo", limboService);
             registerCommand(commands, "locraw", LimboService.locrawCommand());
+            registerCommand(commands, "whereami", LimboService.whereAmICommand());
             registerCommand(commands, "maintenance", new MaintenanceCommand(proxy, this, config, mongoDatabase, motdCache, rankResolver));
             this.updateCommand = new UpdateCommand(proxy, this, rankResolver, logger);
             registerCommand(commands, "update", this.updateCommand);

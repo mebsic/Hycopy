@@ -32,7 +32,7 @@ public final class LocrawCommand {
 
         String id = serverId.get();
         if (id == null || id.trim().isEmpty()) {
-            sendError.accept("Cannot find the current server! Please try again later.");
+            sendError.accept(CommonMessages.CURRENT_SERVER_NOT_FOUND);
             return;
         }
         id = id.trim();

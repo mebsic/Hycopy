@@ -114,6 +114,20 @@ public final class LimboService implements SimpleCommand {
         connectToLimbo(player, destination, player.getCurrentServer().orElse(null), false);
     }
 
+    public static SimpleCommand whereAmICommand() {
+        return new SimpleCommand() {
+            @Override
+            public boolean hasPermission(Invocation invocation) {
+                return invocation.source() instanceof Player player && isInLimbo(player);
+            }
+
+            @Override
+            public void execute(Invocation invocation) {
+                invocation.source().sendMessage(Component.text("You are currently in limbo", NamedTextColor.AQUA));
+            }
+        };
+    }
+
     public static SimpleCommand locrawCommand() {
         LocrawCommand locraw = new LocrawCommand(() -> SERVER_NAME, () -> ServerType.LIMBO, () -> "");
         return new SimpleCommand() {
