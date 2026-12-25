@@ -6,11 +6,12 @@ import threading
 import autoscale
 import config
 import mongo_app_user
-from API import RolloutHandler
+from API import RolloutHandler, sync_source_rollout_plugins
 from optional_process import OptionalProcess
 
 
 def main():
+    sync_source_rollout_plugins(config.OPTIONAL_PROXY_PLUGINS)
     if config.MONGO_BOOTSTRAP_APP_USER:
         mongo_app_user.ensure_app_user()
     if config.AUTOSCALE_ENABLED:

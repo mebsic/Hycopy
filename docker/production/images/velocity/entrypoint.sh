@@ -253,5 +253,8 @@ patch_velocity_lmbda
 install_via_plugins
 configure_viaversion
 stage_proxy_plugin
+if [[ -n "${PLUGIN_SOURCE_DIR}" && -f "${PLUGIN_SOURCE_DIR}/HycopyProxyInjector.jar" && -s "${PLUGIN_SOURCE_DIR}/HycopyProxyInjector.jar" ]]; then
+  cp -f "${PLUGIN_SOURCE_DIR}/HycopyProxyInjector.jar" /server/plugins/HycopyProxyInjector.jar
+fi
 
 exec java ${JAVA_OPTS:-"-Xms256M -Xmx512M"} -jar /server/velocity.jar

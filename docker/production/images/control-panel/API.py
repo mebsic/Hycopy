@@ -177,7 +177,7 @@ def validate_rollout_plugins():
     return result
 
 
-def sync_source_rollout_plugins():
+def sync_source_rollout_plugins(file_names=None):
     if not config.ROLLOUT_PLUGIN_DIR:
         raise RuntimeError("ROLLOUT_PLUGIN_DIR is required")
 
@@ -191,7 +191,9 @@ def sync_source_rollout_plugins():
     if not config.ROLLOUT_PLUGIN_SOURCE_DIR:
         return result
 
-    for file_name in config.REQUIRED_PLUGIN_FILENAMES + config.OPTIONAL_PLUGIN_FILENAMES:
+    if file_names is None:
+        file_names = config.REQUIRED_PLUGIN_FILENAMES + config.OPTIONAL_PLUGIN_FILENAMES
+    for file_name in file_names:
         source_path = os.path.join(config.ROLLOUT_PLUGIN_SOURCE_DIR, file_name)
         if not os.path.isfile(source_path):
             if file_name in config.REQUIRED_PLUGIN_FILENAMES:
